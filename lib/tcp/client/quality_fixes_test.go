@@ -267,11 +267,11 @@ func TestStart_ExitsOnConsecutiveAcceptErrors(t *testing.T) {
 	// require Garlic until an actual connection arrives.
 	c := &TCPClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig:    cfg,
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			TunnelConfig:    cfg,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
-		dialTimeout:     defaultDialTimeout,
+		done:        make(chan struct{}),
+		dialTimeout: defaultDialTimeout,
 	}
 
 	errCh := make(chan error, 1)
@@ -335,11 +335,11 @@ func TestStart_ConsecutiveErrorCounterResetsOnSuccess(t *testing.T) {
 	}
 	c := &TCPClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig:    cfg,
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			TunnelConfig:    cfg,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
-		dialTimeout:     defaultDialTimeout,
+		done:        make(chan struct{}),
+		dialTimeout: defaultDialTimeout,
 	}
 
 	errCh := make(chan error, 1)

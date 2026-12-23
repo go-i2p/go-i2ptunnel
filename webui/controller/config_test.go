@@ -163,6 +163,7 @@ func TestConfigServeHTTPPostWhileRunning(t *testing.T) {
 		t.Errorf("Error message should mention tunnel is running")
 	}
 } // TestNewConfig tests config creation from file
+
 func TestNewConfig(t *testing.T) {
 	configFile := createTestConfig(t, "wcc-newcfg", "tcpclient", "example.i2p", 8080)
 

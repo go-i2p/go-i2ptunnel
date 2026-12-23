@@ -17,9 +17,9 @@ import (
 func TestStopIdempotent(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	if err := tunnel.Stop(); err != nil {
@@ -41,9 +41,9 @@ func TestStopIdempotent(t *testing.T) {
 func TestDoneChannelSignaling(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	select {
@@ -66,9 +66,9 @@ func TestDoneChannelSignaling(t *testing.T) {
 func TestTCPBidirectionalType(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Type: "tcpbidirectional",
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Type: "tcpbidirectional",
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -81,9 +81,9 @@ func TestTCPBidirectionalType(t *testing.T) {
 func TestTCPBidirectionalName(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name: "test-tcp-bidi",
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name: "test-tcp-bidi",
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -96,9 +96,9 @@ func TestTCPBidirectionalName(t *testing.T) {
 func TestTCPBidirectionalID(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name: "my tcp bidi",
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name: "my tcp bidi",
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -111,16 +111,16 @@ func TestTCPBidirectionalID(t *testing.T) {
 func TestTCPBidirectionalOptions(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "test-bidi",
-			Type:      "tcpbidirectional",
-			Interface: "127.0.0.1",
-			Port:      4447,
-		},
-		LimitedConfig: limitedlistener.LimitedConfig{
-			MaxConns:  500,
-			RateLimit: 50,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "test-bidi",
+				Type:      "tcpbidirectional",
+				Interface: "127.0.0.1",
+				Port:      4447,
+			},
+			LimitedConfig: limitedlistener.LimitedConfig{
+				MaxConns:  500,
+				RateLimit: 50,
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -147,15 +147,15 @@ func TestTCPBidirectionalOptions(t *testing.T) {
 func TestTCPBidirectionalSetOptions(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "original",
-			Interface: "127.0.0.1",
-			Port:      4447,
-		},
-		LimitedConfig: limitedlistener.LimitedConfig{
-			MaxConns:  1000,
-			RateLimit: 100,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "original",
+				Interface: "127.0.0.1",
+				Port:      4447,
+			},
+			LimitedConfig: limitedlistener.LimitedConfig{
+				MaxConns:  1000,
+				RateLimit: 100,
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -181,9 +181,9 @@ func TestTCPBidirectionalSetOptions(t *testing.T) {
 func TestTCPBidirectionalSetOptionsValidation(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name: "test",
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name: "test",
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -211,10 +211,10 @@ func TestTCPBidirectionalSetOptionsValidation(t *testing.T) {
 func TestTCPBidirectionalLocalAddress(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Interface: "127.0.0.1",
-			Port:      4447,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Interface: "127.0.0.1",
+				Port:      4447,
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -251,9 +251,9 @@ func TestTCPBidirectionalErrorNil(t *testing.T) {
 func TestTCPBidirectionalLoadConfigWhileRunning(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	err := tunnel.LoadConfig("/nonexistent")
 	if err == nil {
@@ -265,9 +265,9 @@ func TestTCPBidirectionalLoadConfigWhileRunning(t *testing.T) {
 func TestTCPBidirectionalLoadConfigWhileStarting(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStarting,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStarting,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	err := tunnel.LoadConfig("/nonexistent")
 	if err == nil {
@@ -285,9 +285,9 @@ func TestTCPBidirectionalImplementsInterface(t *testing.T) {
 func TestRestartAfterStop(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	tunnel.Stop()
@@ -344,11 +344,11 @@ func TestStopClosesGarlic(t *testing.T) {
 func TestStartNilGarlic(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "test-nil-garlic",
-			Interface: "127.0.0.1",
-			Port:      4450,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "test-nil-garlic",
+				Interface: "127.0.0.1",
+				Port:      4450,
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -383,9 +383,9 @@ func TestErrorTrackerBounds(t *testing.T) {
 func TestConcurrentStop(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	var wg sync.WaitGroup
 	for i := 0; i < 10; i++ {
@@ -405,9 +405,9 @@ func TestConcurrentStop(t *testing.T) {
 func TestLoadConfigNonexistentFile(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	err := tunnel.LoadConfig("/nonexistent/config.yaml")
 	if err == nil {
@@ -419,12 +419,12 @@ func TestLoadConfigNonexistentFile(t *testing.T) {
 func TestLoadConfigWrongType(t *testing.T) {
 	tunnel := &TCPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	configFile := filepath.Join(t.TempDir(), "wrong.yaml")
-	os.WriteFile(configFile, []byte("type: httpserver\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0600)
+	os.WriteFile(configFile, []byte("type: httpserver\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0o600)
 	err := tunnel.LoadConfig(configFile)
 	if err == nil {
 		t.Fatal("LoadConfig should reject wrong tunnel type")

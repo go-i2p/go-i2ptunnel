@@ -125,7 +125,8 @@ const outproxyDialTimeout = 30 * time.Second
 // Uses a bounded timeout to prevent indefinite blocking on unresponsive outproxies.
 func dialOutproxySnapshot(outproxy *Outproxy, garlic interface {
 	DialContext(ctx context.Context, network, addr string) (net.Conn, error)
-}, network, addr string) (net.Conn, error) {
+}, network, addr string,
+) (net.Conn, error) {
 	if !outproxy.IsActive() {
 		return nil, fmt.Errorf(
 			"clearnet address %s cannot be reached: no outproxy configured",

@@ -536,7 +536,7 @@ func TestSOCKSLoadConfigWrongType(t *testing.T) {
 	// Write a YAML config with wrong type
 	dir := t.TempDir()
 	configFile := filepath.Join(dir, "wrong.yaml")
-	os.WriteFile(configFile, []byte("type: httpserver\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0600)
+	os.WriteFile(configFile, []byte("type: httpserver\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0o600)
 	err := s.LoadConfig(configFile)
 	if err == nil {
 		t.Fatal("LoadConfig should reject config with wrong tunnel type")

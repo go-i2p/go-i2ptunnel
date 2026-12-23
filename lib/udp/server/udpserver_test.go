@@ -20,16 +20,16 @@ func TestUDPServerSetOptionsTarget(t *testing.T) {
 	addr, _ := net.ResolveUDPAddr("udp", "127.0.0.1:8080")
 	tunnel := &UDPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "us-target",
-			Type:      "udpserver",
-			Interface: "127.0.0.1",
-			Port:      4449,
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "us-target",
+				Type:      "udpserver",
+				Interface: "127.0.0.1",
+				Port:      4449,
+			},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
-		},
-		Addr:            addr,
-		done:            make(chan struct{}),
+		Addr: addr,
+		done: make(chan struct{}),
 	}
 
 	origTarget := tunnel.Target()
@@ -63,16 +63,16 @@ func TestUDPServerSetOptionsTargetValidation(t *testing.T) {
 	addr, _ := net.ResolveUDPAddr("udp", "127.0.0.1:8080")
 	tunnel := &UDPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "us-validate",
-			Type:      "udpserver",
-			Interface: "127.0.0.1",
-			Port:      4449,
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "us-validate",
+				Type:      "udpserver",
+				Interface: "127.0.0.1",
+				Port:      4449,
+			},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
-		},
-		Addr:            addr,
-		done:            make(chan struct{}),
+		Addr: addr,
+		done: make(chan struct{}),
 	}
 
 	tests := []struct {

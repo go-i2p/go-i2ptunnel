@@ -40,12 +40,14 @@ func (m *mockTunnel) Start() error {
 	m.started = true
 	return m.startErr
 }
+
 func (m *mockTunnel) Stop() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.stopped = true
 	return m.stopErr
 }
+
 func (m *mockTunnel) LoadConfig(path string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -66,18 +68,21 @@ func (m *mockTunnel) Status() i2ptunnel.I2PTunnelStatus {
 	}
 	return i2ptunnel.I2PTunnelStatusStopped
 }
+
 func (m *mockTunnel) Options() map[string]string {
 	if m.opts != nil {
 		return m.opts
 	}
 	return map[string]string{}
 }
+
 func (m *mockTunnel) SetOptions(opts map[string]string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.lastSetOpts = opts
 	return m.setOptsErr
 }
+
 func (m *mockTunnel) LocalAddress() (string, error) {
 	return m.localAddrVal, m.localAddrErr
 }
@@ -87,6 +92,7 @@ func (m *mockTunnel) isStopped() bool {
 	defer m.mu.Unlock()
 	return m.stopped
 }
+
 func (m *mockTunnel) isConfigLoaded() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()

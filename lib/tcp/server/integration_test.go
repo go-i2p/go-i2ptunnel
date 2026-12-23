@@ -413,9 +413,9 @@ func TestTCPServerHandleConnectionError(t *testing.T) {
 	// Use a port that is not listening so net.Dial fails.
 	srv := &TCPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{Name: "hc-err"},
-	
-		},}
+			TunnelConfig: i2pconv.TunnelConfig{Name: "hc-err"},
+		},
+	}
 	// Point target at a port that should be closed.
 	addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:1")
 	srv.Addr = addr

@@ -9,8 +9,10 @@ import (
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
 )
 
-const testTarget = "ukeu3k5oycgaauneqgtnvselmt4yemvoilkln7jpvamvfx7dnkdq.b32.i2p"
-const testSAMAddr = "localhost:7656"
+const (
+	testTarget  = "ukeu3k5oycgaauneqgtnvselmt4yemvoilkln7jpvamvfx7dnkdq.b32.i2p"
+	testSAMAddr = "localhost:7656"
+)
 
 // minimalConfig returns a stopped TunnelConfig suitable for unit tests that need a
 // real TCPClient but do not exercise the SAM connection.

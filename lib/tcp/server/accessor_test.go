@@ -18,19 +18,19 @@ func newTestServer(t *testing.T) *TCPServer {
 	addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:9090")
 	return &TCPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "test-server",
-			Type:      "tcpserver",
-			Interface: "127.0.0.1",
-			Port:      4449,
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "test-server",
+				Type:      "tcpserver",
+				Interface: "127.0.0.1",
+				Port:      4449,
+			},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			LimitedConfig: limitedlistener.LimitedConfig{
+				MaxConns:  100,
+				RateLimit: 10,
+			},
 		},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
-		LimitedConfig: limitedlistener.LimitedConfig{
-			MaxConns:  100,
-			RateLimit: 10,
-		},
-		},
-		Addr:            addr,
+		Addr: addr,
 		done: make(chan struct{}),
 	}
 }

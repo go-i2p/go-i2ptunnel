@@ -19,9 +19,9 @@ import (
 func TestHTTPBidirectionalHasHTTPProxy(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	// proxyServer and httpServer should be nil when not started
 	if tunnel.proxyServer != nil {
@@ -104,9 +104,9 @@ func TestServerConfigStripsHeaders(t *testing.T) {
 func TestStopBeforeStart(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	if err := tunnel.Stop(); err != nil {
 		t.Fatalf("Stop() before Start() returned error: %v", err)
@@ -129,12 +129,12 @@ func TestStopWithHTTPServer(t *testing.T) {
 
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		httpServer:      srv,
-		ctx:             ctx,
-		cancel:          cancel,
-		done:            make(chan struct{}),
+		httpServer: srv,
+		ctx:        ctx,
+		cancel:     cancel,
+		done:       make(chan struct{}),
 	}
 
 	if err := tunnel.Stop(); err != nil {
@@ -168,23 +168,23 @@ func TestHTTPBidirectionalFullStruct(t *testing.T) {
 	addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:8080")
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "test-bidi",
-			Type:      "httpbidirectional",
-			Interface: "127.0.0.1",
-			Port:      4449,
-			Target:    "127.0.0.1:8080",
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "test-bidi",
+				Type:      "httpbidirectional",
+				Interface: "127.0.0.1",
+				Port:      4449,
+				Target:    "127.0.0.1:8080",
+			},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			LimitedConfig: limitedlistener.LimitedConfig{
+				MaxConns:  1000,
+				RateLimit: 100,
+			},
 		},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
-		LimitedConfig: limitedlistener.LimitedConfig{
-			MaxConns:  1000,
-			RateLimit: 100,
-		},
-		},
-		Addr:            addr,
-		ServerConfig:    httpserver.DefaultHTTPServerConfig(),
-		ClientConfig:    httpclient.DefaultHTTPClientConfig(),
-		done: make(chan struct{}),
+		Addr:         addr,
+		ServerConfig: httpserver.DefaultHTTPServerConfig(),
+		ClientConfig: httpclient.DefaultHTTPClientConfig(),
+		done:         make(chan struct{}),
 	}
 
 	if tunnel.Name() != "test-bidi" {
@@ -241,16 +241,16 @@ func TestHTTPBidirectionalOptionsIncludesTarget(t *testing.T) {
 	addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:8080")
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "test",
-			Type:      "httpbidirectional",
-			Interface: "127.0.0.1",
-			Port:      4449,
-		},
-		LimitedConfig: limitedlistener.LimitedConfig{
-			MaxConns:  500,
-			RateLimit: 50,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "test",
+				Type:      "httpbidirectional",
+				Interface: "127.0.0.1",
+				Port:      4449,
+			},
+			LimitedConfig: limitedlistener.LimitedConfig{
+				MaxConns:  500,
+				RateLimit: 50,
+			},
 		},
 		Addr: addr,
 		done: make(chan struct{}),
@@ -271,16 +271,16 @@ func TestHTTPBidirectionalSetOptionsTarget(t *testing.T) {
 	addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:8080")
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "test-target",
-			Type:      "httpbidirectional",
-			Interface: "127.0.0.1",
-			Port:      4449,
-		},
-		LimitedConfig: limitedlistener.LimitedConfig{
-			MaxConns:  500,
-			RateLimit: 50,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "test-target",
+				Type:      "httpbidirectional",
+				Interface: "127.0.0.1",
+				Port:      4449,
+			},
+			LimitedConfig: limitedlistener.LimitedConfig{
+				MaxConns:  500,
+				RateLimit: 50,
+			},
 		},
 		Addr: addr,
 		done: make(chan struct{}),
@@ -310,16 +310,16 @@ func TestHTTPBidirectionalSetOptionsTargetValidation(t *testing.T) {
 	addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:8080")
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "test-validate",
-			Type:      "httpbidirectional",
-			Interface: "127.0.0.1",
-			Port:      4449,
-		},
-		LimitedConfig: limitedlistener.LimitedConfig{
-			MaxConns:  500,
-			RateLimit: 50,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "test-validate",
+				Type:      "httpbidirectional",
+				Interface: "127.0.0.1",
+				Port:      4449,
+			},
+			LimitedConfig: limitedlistener.LimitedConfig{
+				MaxConns:  500,
+				RateLimit: 50,
+			},
 		},
 		Addr: addr,
 		done: make(chan struct{}),

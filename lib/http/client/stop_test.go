@@ -17,9 +17,9 @@ import (
 func TestStopIdempotent(t *testing.T) {
 	tunnel := &HTTPClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	// Stop on never-started tunnel should be safe
@@ -41,9 +41,9 @@ func TestStopIdempotent(t *testing.T) {
 func TestRestartAfterStop(t *testing.T) {
 	tunnel := &HTTPClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	// Stop on never-started tunnel
@@ -83,10 +83,10 @@ func TestStopWithServerUsesTimeout(t *testing.T) {
 
 	tunnel := &HTTPClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		Server:          srv,
-		done:            make(chan struct{}),
+		Server: srv,
+		done:   make(chan struct{}),
 		// ctx is intentionally nil — simulates Stop() called without Start()
 	}
 

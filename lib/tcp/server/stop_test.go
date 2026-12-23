@@ -13,9 +13,9 @@ import (
 func TestStopIdempotent(t *testing.T) {
 	tunnel := &TCPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	if err := tunnel.Stop(); err != nil {
@@ -35,9 +35,9 @@ func TestStopIdempotent(t *testing.T) {
 func TestDoneChannelSignaling(t *testing.T) {
 	tunnel := &TCPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	select {
@@ -61,9 +61,9 @@ func TestDoneChannelSignaling(t *testing.T) {
 func TestRestartAfterStop(t *testing.T) {
 	tunnel := &TCPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	tunnel.Stop()
@@ -132,9 +132,9 @@ func TestStartNilGarlic(t *testing.T) {
 func TestConcurrentStop(t *testing.T) {
 	tunnel := &TCPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	var wg sync.WaitGroup
 	for i := 0; i < 10; i++ {
@@ -154,9 +154,9 @@ func TestConcurrentStop(t *testing.T) {
 func TestLoadConfigNonexistentFile(t *testing.T) {
 	tunnel := &TCPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	err := tunnel.LoadConfig("/nonexistent/config.yaml")
 	if err == nil {
@@ -168,13 +168,13 @@ func TestLoadConfigNonexistentFile(t *testing.T) {
 func TestLoadConfigWrongType(t *testing.T) {
 	tunnel := &TCPServer{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	dir := t.TempDir()
 	cfg := dir + "/wrong.yaml"
-	os.WriteFile(cfg, []byte("type: httpclient\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0600)
+	os.WriteFile(cfg, []byte("type: httpclient\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0o600)
 	err := tunnel.LoadConfig(cfg)
 	if err == nil {
 		t.Fatal("LoadConfig should reject wrong tunnel type")

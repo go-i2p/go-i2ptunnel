@@ -94,10 +94,10 @@ func TestNewHTTPBidirectionalBadSAM(t *testing.T) {
 func TestHTTPBidirectionalSetTunnelMetrics(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-metrics", Type: "httpbidirectional"},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-metrics", Type: "httpbidirectional"},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	m := &metrics.TunnelMetrics{Name: "http-bi-metrics", ID: "http-bi-metrics", Type: "httpbidirectional"}
@@ -160,16 +160,16 @@ func TestHTTPBidirectionalSetOptionsErrors(t *testing.T) {
 		addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:8080")
 		return &HTTPBidirectional{
 			TunnelBase: i2ptunnel.TunnelBase{
-			TunnelConfig: i2pconv.TunnelConfig{
-				Name:      "http-bi-setopt",
-				Type:      "httpbidirectional",
-				Interface: "127.0.0.1",
-				Port:      4450,
+				TunnelConfig: i2pconv.TunnelConfig{
+					Name:      "http-bi-setopt",
+					Type:      "httpbidirectional",
+					Interface: "127.0.0.1",
+					Port:      4450,
+				},
+				I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 			},
-			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
-			},
-			Addr:            addr,
-			done:            make(chan struct{}),
+			Addr: addr,
+			done: make(chan struct{}),
 		}
 	}
 
@@ -200,16 +200,16 @@ func TestHTTPBidirectionalSetOptionsI2CP(t *testing.T) {
 	addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:8080")
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "http-bi-i2cp",
-			Type:      "httpbidirectional",
-			Interface: "127.0.0.1",
-			Port:      4450,
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "http-bi-i2cp",
+				Type:      "httpbidirectional",
+				Interface: "127.0.0.1",
+				Port:      4450,
+			},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
-		},
-		Addr:            addr,
-		done:            make(chan struct{}),
+		Addr: addr,
+		done: make(chan struct{}),
 	}
 
 	err := tunnel.SetOptions(map[string]string{
@@ -230,11 +230,11 @@ func TestHTTPBidirectionalLoadConfigErrors(t *testing.T) {
 		addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:9999")
 		return &HTTPBidirectional{
 			TunnelBase: i2ptunnel.TunnelBase{
-			TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-lc-err", Type: "httpbidirectional"},
-			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+				TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-lc-err", Type: "httpbidirectional"},
+				I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 			},
-			Addr:            addr,
-			done:            make(chan struct{}),
+			Addr: addr,
+			done: make(chan struct{}),
 		}
 	}
 
@@ -323,11 +323,11 @@ func TestHTTPBidirectionalLoadConfigSuccess(t *testing.T) {
 	addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:9999")
 	h := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-lc-ok", Type: "httpbidirectional"},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-lc-ok", Type: "httpbidirectional"},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		Addr:            addr,
-		done:            make(chan struct{}),
+		Addr: addr,
+		done: make(chan struct{}),
 	}
 
 	f, err := os.CreateTemp("", "config*.yaml")
@@ -354,11 +354,11 @@ func TestHTTPBidirectionalLoadConfigSuccess(t *testing.T) {
 func TestHTTPBidirectionalSetOptionsOutproxy(t *testing.T) {
 	h := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-outproxy", Type: "httpbidirectional"},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-outproxy", Type: "httpbidirectional"},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
-		Outproxy:        nil, // explicitly nil so the nil-init branch is taken
+		done:     make(chan struct{}),
+		Outproxy: nil, // explicitly nil so the nil-init branch is taken
 	}
 
 	err := h.SetOptions(map[string]string{"outproxy": "outproxy.i2p"})
@@ -377,11 +377,11 @@ func TestHTTPBidirectionalSetOptionsOutproxy(t *testing.T) {
 func TestHTTPBidirectionalSetOptionsOutproxyEnabled(t *testing.T) {
 	h := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-op-enabled", Type: "httpbidirectional"},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-op-enabled", Type: "httpbidirectional"},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
-		Outproxy:        nil,
+		done:     make(chan struct{}),
+		Outproxy: nil,
 	}
 
 	err := h.SetOptions(map[string]string{"outproxy.enabled": "true"})
@@ -402,11 +402,11 @@ func TestHTTPBidirectionalOptionsEnabledOutproxy(t *testing.T) {
 	addr, _ := net.ResolveTCPAddr("tcp", "127.0.0.1:9999")
 	h := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-opts-op", Type: "httpbidirectional"},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-opts-op", Type: "httpbidirectional"},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		Addr:            addr,
-		done:            make(chan struct{}),
+		Addr: addr,
+		done: make(chan struct{}),
 		Outproxy: &httpclient.Outproxy{
 			Address: "outproxy.i2p",
 			Enabled: true,
@@ -429,13 +429,13 @@ func TestHTTPBidirectionalStopWithListenerAndCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-stop-ln", Type: "httpbidirectional"},
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			TunnelConfig:    i2pconv.TunnelConfig{Name: "http-bi-stop-ln", Type: "httpbidirectional"},
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
-		listener:        ln,
-		ctx:             ctx,
-		cancel:          cancel,
+		done:     make(chan struct{}),
+		listener: ln,
+		ctx:      ctx,
+		cancel:   cancel,
 	}
 
 	if err := h.Stop(); err != nil {

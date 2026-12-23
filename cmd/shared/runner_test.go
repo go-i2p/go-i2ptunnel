@@ -43,14 +43,17 @@ func (m *mockTunnel) Options() map[string]string {
 	}
 	return map[string]string{}
 }
+
 func (m *mockTunnel) SetOptions(opts map[string]string) error {
 	m.lastSetOpts = opts
 	return m.setOptsErr
 }
+
 func (m *mockTunnel) LoadConfig(path string) error {
 	m.configLoaded = true
 	return m.loadConfigErr
 }
+
 func (m *mockTunnel) LocalAddress() (string, error) {
 	return m.localAddrVal, m.localAddrErr
 }

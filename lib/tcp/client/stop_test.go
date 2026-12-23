@@ -14,9 +14,9 @@ import (
 func TestStopIdempotent(t *testing.T) {
 	tunnel := &TCPClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	// First stop should succeed
@@ -45,9 +45,9 @@ func TestStopIdempotent(t *testing.T) {
 func TestDoneChannelSignaling(t *testing.T) {
 	tunnel := &TCPClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	// Channel should not be closed initially
@@ -75,9 +75,9 @@ func TestDoneChannelSignaling(t *testing.T) {
 func TestRestartAfterStop(t *testing.T) {
 	tunnel := &TCPClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	// First stop

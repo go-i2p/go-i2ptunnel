@@ -19,9 +19,9 @@ import (
 func TestStopIdempotent(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	if err := tunnel.Stop(); err != nil {
@@ -40,9 +40,9 @@ func TestStopIdempotent(t *testing.T) {
 func TestDoneChannelSignaling(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	select {
@@ -65,9 +65,9 @@ func TestDoneChannelSignaling(t *testing.T) {
 func TestHTTPBidirectionalType(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Type: "httpbidirectional",
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Type: "httpbidirectional",
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -80,9 +80,9 @@ func TestHTTPBidirectionalType(t *testing.T) {
 func TestHTTPBidirectionalName(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name: "test-http-bidi",
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name: "test-http-bidi",
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -95,9 +95,9 @@ func TestHTTPBidirectionalName(t *testing.T) {
 func TestHTTPBidirectionalID(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name: "my http bidi",
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name: "my http bidi",
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -110,16 +110,16 @@ func TestHTTPBidirectionalID(t *testing.T) {
 func TestHTTPBidirectionalOptions(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "test-bidi",
-			Type:      "httpbidirectional",
-			Interface: "127.0.0.1",
-			Port:      4449,
-		},
-		LimitedConfig: limitedlistener.LimitedConfig{
-			MaxConns:  500,
-			RateLimit: 50,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "test-bidi",
+				Type:      "httpbidirectional",
+				Interface: "127.0.0.1",
+				Port:      4449,
+			},
+			LimitedConfig: limitedlistener.LimitedConfig{
+				MaxConns:  500,
+				RateLimit: 50,
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -146,15 +146,15 @@ func TestHTTPBidirectionalOptions(t *testing.T) {
 func TestHTTPBidirectionalSetOptions(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name:      "original",
-			Interface: "127.0.0.1",
-			Port:      4449,
-		},
-		LimitedConfig: limitedlistener.LimitedConfig{
-			MaxConns:  1000,
-			RateLimit: 100,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name:      "original",
+				Interface: "127.0.0.1",
+				Port:      4449,
+			},
+			LimitedConfig: limitedlistener.LimitedConfig{
+				MaxConns:  1000,
+				RateLimit: 100,
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -180,9 +180,9 @@ func TestHTTPBidirectionalSetOptions(t *testing.T) {
 func TestHTTPBidirectionalSetOptionsValidation(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Name: "test",
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Name: "test",
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -207,10 +207,10 @@ func TestHTTPBidirectionalSetOptionsValidation(t *testing.T) {
 func TestHTTPBidirectionalLocalAddress(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		TunnelConfig: i2pconv.TunnelConfig{
-			Interface: "127.0.0.1",
-			Port:      4449,
-		},
+			TunnelConfig: i2pconv.TunnelConfig{
+				Interface: "127.0.0.1",
+				Port:      4449,
+			},
 		},
 		done: make(chan struct{}),
 	}
@@ -247,9 +247,9 @@ func TestHTTPBidirectionalErrorNil(t *testing.T) {
 func TestHTTPBidirectionalLoadConfigWhileRunning(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	err := tunnel.LoadConfig("/nonexistent")
 	if err == nil {
@@ -261,9 +261,9 @@ func TestHTTPBidirectionalLoadConfigWhileRunning(t *testing.T) {
 func TestHTTPBidirectionalLoadConfigWhileStarting(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStarting,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStarting,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	err := tunnel.LoadConfig("/nonexistent")
 	if err == nil {
@@ -281,9 +281,9 @@ func TestHTTPBidirectionalImplementsInterface(t *testing.T) {
 func TestRestartAfterStop(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	tunnel.Stop()
@@ -329,10 +329,10 @@ func TestStopWithServerUsesTimeout(t *testing.T) {
 
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		httpServer:      srv,
-		done:            make(chan struct{}),
+		httpServer: srv,
+		done:       make(chan struct{}),
 		// ctx is intentionally nil — simulates Stop() called without Start()
 	}
 
@@ -395,9 +395,9 @@ func TestStartNilGarlic(t *testing.T) {
 func TestConcurrentStop(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	var wg sync.WaitGroup
 	for i := 0; i < 10; i++ {
@@ -431,9 +431,9 @@ func TestErrorTrackerBounds(t *testing.T) {
 func TestLoadConfigNonexistentFile(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	err := tunnel.LoadConfig("/nonexistent/config.yaml")
 	if err == nil {
@@ -445,12 +445,12 @@ func TestLoadConfigNonexistentFile(t *testing.T) {
 func TestLoadConfigWrongType(t *testing.T) {
 	tunnel := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 	cfg := t.TempDir() + "/wrong.yaml"
-	os.WriteFile(cfg, []byte("type: tcpserver\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0600)
+	os.WriteFile(cfg, []byte("type: tcpserver\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0o600)
 	err := tunnel.LoadConfig(cfg)
 	if err == nil {
 		t.Fatal("LoadConfig should reject wrong tunnel type")

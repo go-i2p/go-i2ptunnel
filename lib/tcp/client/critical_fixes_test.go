@@ -60,9 +60,9 @@ func TestTarget_NonNilAddr(t *testing.T) {
 func TestHandleConnection_RecordsNoTargetError(t *testing.T) {
 	c := &TCPClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 		// I2PAddr intentionally nil → Target() returns ""
 	}
 

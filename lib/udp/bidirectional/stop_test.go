@@ -344,7 +344,7 @@ func TestLoadConfigWrongType(t *testing.T) {
 		done:            make(chan struct{}),
 	}
 	cfg := t.TempDir() + "/wrong.yaml"
-	os.WriteFile(cfg, []byte("type: tcpserver\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0600)
+	os.WriteFile(cfg, []byte("type: tcpserver\nname: wrong\nport: 8080\ninterface: 127.0.0.1\n"), 0o600)
 	err := tunnel.LoadConfig(cfg)
 	if err == nil {
 		t.Fatal("LoadConfig should reject wrong tunnel type")

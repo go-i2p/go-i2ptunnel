@@ -12,9 +12,9 @@ import (
 func TestStopIdempotent(t *testing.T) {
 	tunnel := &IRCClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	if err := tunnel.Stop(); err != nil {
@@ -39,9 +39,9 @@ func TestStopIdempotent(t *testing.T) {
 func TestDoneChannelSignaling(t *testing.T) {
 	tunnel := &IRCClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	select {
@@ -65,9 +65,9 @@ func TestDoneChannelSignaling(t *testing.T) {
 func TestRestartAfterStop(t *testing.T) {
 	tunnel := &IRCClient{
 		TunnelBase: i2ptunnel.TunnelBase{
-		I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
+			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
-		done:            make(chan struct{}),
+		done: make(chan struct{}),
 	}
 
 	tunnel.Stop()

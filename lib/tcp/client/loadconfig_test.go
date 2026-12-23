@@ -108,6 +108,7 @@ func TestLoadConfig_RunningTunnel(t *testing.T) {
 		t.Errorf("Unexpected error message: %s", err.Error())
 	}
 } // TestLoadConfig_InvalidFile verifies LoadConfig handles missing files gracefully
+
 func TestLoadConfig_InvalidFile(t *testing.T) {
 	initialConfig := i2pconv.TunnelConfig{
 		Name:      "tclc-invfile",
@@ -178,6 +179,7 @@ func TestLoadConfig_WrongType(t *testing.T) {
 		t.Errorf("Expected error message '%s', got '%s'", expectedMsg, err.Error())
 	}
 } // TestLoadConfig_InvalidTarget verifies LoadConfig validates target addresses
+
 func TestLoadConfig_InvalidTarget(t *testing.T) {
 	tmpDir := t.TempDir()
 	configPath := filepath.Join(tmpDir, "tunnel.yaml")
