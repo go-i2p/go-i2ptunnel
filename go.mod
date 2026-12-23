@@ -80,7 +80,7 @@ require (
 
 //replace github.com/go-i2p/go-i2ptunnel-config => ../go-i2ptunnel-config
 
-replace github.com/go-i2p/onramp => ../onramp
+//replace github.com/go-i2p/onramp => ../onramp
 
 //replace github.com/go-i2p/go-sam-go => ../go-sam-go
 
