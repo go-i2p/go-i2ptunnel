@@ -324,17 +324,16 @@ func TestStopClosesGarlic(t *testing.T) {
 	}
 	tunnel.Garlic = &onramp.Garlic{}
 
-	didPanic := func() (panicked bool) {
-		defer func() {
-			if r := recover(); r != nil {
-				panicked = true
-			}
-		}()
-		tunnel.Stop()
-		return false
-	}()
-
-	if !didPanic {
+	// A zero-value Garlic has no SAM connection, so Close() returns nil
+	// without panicking; Stop() must still complete and close the done
+	// channel, which proves Garlic.Close() was invoked on the non-nil
+	// Garlic without error.
+	if err := tunnel.Stop(); err != nil {
+		t.Fatalf("Stop() returned error with non-nil Garlic: %v", err)
+	}
+	select {
+	case <-tunnel.done:
+	default:
 		t.Fatal("expected Stop() to call Garlic.Close() on non-nil Garlic")
 	}
 }

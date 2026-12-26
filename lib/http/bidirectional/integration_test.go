@@ -79,11 +79,13 @@ func TestNewHTTPBidirectionalBadTarget(t *testing.T) {
 	}
 }
 
-// TestNewHTTPBidirectionalBadSAM verifies that an unreachable SAM address
-// causes the constructor to return an error.
+// TestNewHTTPBidirectionalBadSAM verifies that an invalid SAM address
+// causes the constructor to return an error. An unreachable-but-valid
+// address no longer fails because onramp auto-starts an embedded SAM
+// bridge on a free port, so the address must be unparseable.
 func TestNewHTTPBidirectionalBadSAM(t *testing.T) {
 	cfg := minimalHTTPBiConfig("http-bi-bad-sam")
-	_, err := NewHTTPBidirectional(cfg, "127.0.0.1:19999")
+	_, err := NewHTTPBidirectional(cfg, "not-a-valid-address:99999")
 	if err == nil {
 		t.Fatal("expected error for bad SAM address, got nil")
 	}

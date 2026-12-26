@@ -75,11 +75,13 @@ func TestNewUDPBidirectionalBadTarget(t *testing.T) {
 	}
 }
 
-// TestNewUDPBidirectionalBadSAM verifies that an unreachable SAM address
-// causes the constructor to return an error without blocking.
+// TestNewUDPBidirectionalBadSAM verifies that an invalid SAM address
+// causes the constructor to return an error without blocking. An
+// unreachable-but-valid address no longer fails because onramp auto-starts
+// an embedded SAM bridge on a free port, so the address must be unparseable.
 func TestNewUDPBidirectionalBadSAM(t *testing.T) {
 	cfg := minimalUDPBiConfig("udp-bad-sam")
-	_, err := NewUDPBidirectional(cfg, "127.0.0.1:19999")
+	_, err := NewUDPBidirectional(cfg, "not-a-valid-address:99999")
 	if err == nil {
 		t.Fatal("expected error for bad SAM address, got nil")
 	}
