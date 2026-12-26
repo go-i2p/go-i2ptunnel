@@ -9,7 +9,6 @@ import (
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
 	client "github.com/go-i2p/go-i2ptunnel/lib/tcp/client"
 	server "github.com/go-i2p/go-i2ptunnel/lib/tcp/server"
-	"github.com/go-i2p/i2pkeys"
 )
 
 func RandomOpenPort(n string) int {
@@ -37,12 +36,6 @@ func RandomUDPPort() int {
 func TestTCPTunnel(t *testing.T) {
 	t.Log("Starting TCP tunnel test")
 
-	// Generate test keys
-	t.Log("Loading test keys...")
-	_, err := i2pkeys.LoadKeys("i2pkeys/test-server.i2p.private")
-	if err != nil {
-		t.Fatalf("Failed to load test keys: %v", err)
-	}
 	sport := RandomTCPPort()
 	t.Logf("Selected server port: %d", sport)
 
