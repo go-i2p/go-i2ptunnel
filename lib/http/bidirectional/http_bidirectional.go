@@ -141,11 +141,11 @@ func (h *HTTPBidirectional) startHTTPProxy() (chan error, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to listen on %s: %w", proxyAddr, err)
 	}
-	filteredProxyListener := httpinspector.New(proxyListener, h.ClientConfig)
+	httpclient.FilterProxy(proxy, h.ClientConfig)
 	h.httpServer = &http.Server{Handler: proxy}
 	proxyErrCh := make(chan error, 1)
 	go func() {
-		proxyErrCh <- h.httpServer.Serve(filteredProxyListener)
+		proxyErrCh <- h.httpServer.Serve(proxyListener)
 	}()
 	return proxyErrCh, nil
 }
