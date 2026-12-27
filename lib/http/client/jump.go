@@ -7,14 +7,15 @@ Jump Service Client
 Resolves human-readable .i2p hostnames to full I2P destinations via HTTP
 jump services. In I2P, hostnames like "forum.i2p" are not DNS-resolvable;
 they require an address book or jump service to translate them into base32
-or base64 destinations that the SAM bridge can connect to.
+or base64 destinations that the SAM bridge can connect to. The router looks in
+its address book first, the jump service is asked for names it doesn't know.
 
 ```
 [Browser] -> http://forum.i2p/page
                     |
-             [Jump Service Check]
+              [Dial via SAM]
                     |
-         Is it *.b32.i2p? ── Yes ──> Direct dial (SAM resolves it)
+         Does the router know it? ── Yes ──> Connected
                     |
                    No
                     |

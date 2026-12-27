@@ -13,8 +13,8 @@ import (
 // DialContext connects to the given address through the I2P network.
 //
 // Routing logic (mirrors the standalone HTTPClient for feature parity):
-//   - I2P addresses (*.i2p): human-readable hostnames are resolved via the
-//     jump service before dialing; base32 addresses are dialed directly.
+//   - I2P addresses (*.i2p): dialed directly. The jump service is only asked
+//     for hostnames that the router doesn't know.
 //   - Clearnet addresses (non-.i2p): routed through the configured outproxy.
 //     If no outproxy is configured or enabled, the request is rejected.
 //
@@ -28,8 +28,7 @@ func (h *HTTPBidirectional) DialContext(ctx context.Context, network, addr strin
 	if !httpclient.IsI2PAddress(host) || h.Outproxy.DialedAt(addr) {
 		return h.dialOutproxy(ctx, network, addr)
 	}
-	addr = h.resolveJump(addr)
-	return h.Garlic.DialContext(ctx, network, addr)
+	return httpclient.DialI2P(ctx, h.Garlic, h.resolveJump, network, addr)
 }
 
 // Dial connects to the given address through the I2P network without a context.
