@@ -132,9 +132,8 @@ func (h *HTTPClient) LocalAddress() (string, error) {
 // Start the tunnel
 func (h *HTTPClient) Start() error {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-
 	if h.ProxyHttpServer != nil {
+		h.mu.Unlock()
 		return nil // Already started
 	}
 
@@ -158,6 +157,7 @@ func (h *HTTPClient) Start() error {
 	// set up local listener
 	listener, err := net.Listen("tcp", net.JoinHostPort(h.Interface, strconv.Itoa(h.Port)))
 	if err != nil {
+		h.mu.Unlock()
 		return err
 	}
 	h.Server = &http.Server{}
@@ -166,7 +166,10 @@ func (h *HTTPClient) Start() error {
 	if h.Metrics != nil {
 		h.Metrics.RecordStart()
 	}
-	if err := h.Server.Serve(listener); err != nil && err != http.ErrServerClosed {
+	server := h.Server
+	// Stop needs the lock while the server runs.
+	h.mu.Unlock()
+	if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
 		h.SetStatus(i2ptunnel.I2PTunnelStatusFailed)
 		h.RecordError(err)
 		return err

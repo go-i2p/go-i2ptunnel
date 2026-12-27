@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 	"github.com/go-i2p/onramp"
 )
@@ -141,5 +142,44 @@ func TestStopClosesGarlic(t *testing.T) {
 	case <-tunnel.done:
 	default:
 		t.Fatal("expected Stop() to call Garlic.Close() on non-nil Garlic")
+	}
+}
+
+// TestStopWhileRunning verifies that Stop ends a tunnel that Start is serving.
+// Why: Start held the lock Stop needs, so Stop never returned.
+func TestStopWhileRunning(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := l.Addr().(*net.TCPAddr)
+	_ = l.Close()
+
+	tunnel := &HTTPClient{TunnelBase: i2ptunnel.TunnelBase{
+		TunnelConfig: i2pconv.TunnelConfig{Interface: "127.0.0.1", Port: address.Port},
+	}}
+	done := make(chan error, 2)
+	go func() { done <- tunnel.Start() }()
+	for range 100 {
+		if conn, err := net.Dial("tcp", address.String()); err == nil {
+			_ = conn.Close()
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	go func() { done <- tunnel.Stop() }()
+	for range 2 {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("tunnel did not stop")
+		}
+	}
+	if tunnel.Status() != i2ptunnel.I2PTunnelStatusStopped {
+		t.Errorf("got status %v", tunnel.Status())
 	}
 }
