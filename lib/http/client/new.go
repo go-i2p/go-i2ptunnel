@@ -37,6 +37,10 @@ func NewHTTPClient(config i2pconv.TunnelConfig, samAddr string) (*HTTPClient, er
 		Jump:     NewJumpService(jumpClient, DefaultJumpServiceURL),
 		Outproxy: &Outproxy{},
 	}
+	if err := h.applyConfigOptions(config); err != nil {
+		_ = garlic.Close()
+		return nil, err
+	}
 	return h, nil
 }
 

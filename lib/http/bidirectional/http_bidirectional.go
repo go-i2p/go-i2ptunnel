@@ -348,5 +348,6 @@ func (h *HTTPBidirectional) LoadConfig(path string) error {
 	}
 	h.TunnelConfig = *newConfig
 	h.Addr = targetAddr
+	h.applyOutproxyOpts(httpclient.ConfigOptions(*newConfig))
 	return nil
 }

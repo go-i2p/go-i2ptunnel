@@ -41,7 +41,7 @@ func NewHTTPBidirectional(config tunnelconfig.TunnelConfig, samAddr string) (*HT
 		Timeout: 30 * time.Second,
 	}
 
-	return &HTTPBidirectional{
+	h := &HTTPBidirectional{
 		TunnelBase: i2ptunnel.TunnelBase{
 			TunnelConfig:    config,
 			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusStopped,
@@ -57,5 +57,7 @@ func NewHTTPBidirectional(config tunnelconfig.TunnelConfig, samAddr string) (*HT
 		Jump:         httpClientSanitize.NewJumpService(jumpClient, httpClientSanitize.DefaultJumpServiceURL),
 		Outproxy:     &httpClientSanitize.Outproxy{},
 		done:         make(chan struct{}),
-	}, nil
+	}
+	h.applyOutproxyOpts(httpClientSanitize.ConfigOptions(config))
+	return h, nil
 }

@@ -226,6 +226,45 @@ func TestHTTPClientTarget(t *testing.T) {
 	}
 }
 
+// TestHTTPClientConfigOptions verifies that the proxy settings of the
+// configuration file are used.
+func TestHTTPClientConfigOptions(t *testing.T) {
+	tests := []struct {
+		name, options, outproxy string
+		enabled, jump           bool
+	}{
+		{"none", "", "", false, true},
+		{"outproxy", "outproxy: exit.i2p", "exit.i2p", true, true},
+		{"disabled outproxy", "outproxy: exit.i2p\n      outproxy.enabled: false", "exit.i2p", false, true},
+		{"no jump service", `jumpservice: ""`, "", false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "proxy.yaml")
+			content := "tunnels:\n  proxy:\n    type: httpclient\n    interface: 127.0.0.1\n    port: 8888\n    options:\n      " + tt.options + "\n"
+			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			client := &HTTPClient{Jump: NewJumpService(nil, "")}
+			if err := client.LoadConfig(path); err != nil {
+				t.Fatal(err)
+			}
+
+			address, enabled := "", false
+			if client.Outproxy != nil {
+				address, enabled = client.Outproxy.Address, client.Outproxy.Enabled
+			}
+			if address != tt.outproxy || enabled != tt.enabled {
+				t.Errorf("got outproxy %q enabled %v, want %q enabled %v", address, enabled, tt.outproxy, tt.enabled)
+			}
+			if (client.Jump != nil) != tt.jump {
+				t.Errorf("got jump service %v, want one: %v", client.Jump, tt.jump)
+			}
+		})
+	}
+}
+
 // TestHTTPClientLoadConfig tests configuration loading from file.
 // Why: Production deployments need to persist and reload configurations.
 // Design: Tests successful load, validation, and error cases.
