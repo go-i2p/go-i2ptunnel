@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
+	"github.com/go-i2p/i2pkeys"
 )
 
 // TestNeedsJump tests detection of hostnames requiring jump service resolution.
@@ -173,7 +175,7 @@ func TestJumpServiceCache(t *testing.T) {
 func TestJumpServiceLookupWithRedirect(t *testing.T) {
 	// Create a mock jump service that returns a 302 redirect
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hostname := r.URL.Query().Get("q")
+		hostname := r.URL.Query().Get("a")
 		if hostname == "forum.i2p" {
 			http.Redirect(w, r, "http://abc123def456.b32.i2p/", http.StatusFound)
 			return
@@ -227,10 +229,11 @@ func TestJumpServiceLookupWithRedirect(t *testing.T) {
 func TestJumpServiceLookupWithBody(t *testing.T) {
 	// Simulate a base64 I2P destination (516+ chars ending in AAAA)
 	fakeDest := strings.Repeat("A", 512) + "AAAA"
+	want := i2pkeys.I2PAddr(fakeDest).Base32()
 
 	t.Run("key=value format", func(t *testing.T) {
 		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			hostname := r.URL.Query().Get("q")
+			hostname := r.URL.Query().Get("a")
 			fmt.Fprintf(w, "%s=%s", hostname, fakeDest)
 		}))
 		defer mockServer.Close()
@@ -240,8 +243,8 @@ func TestJumpServiceLookupWithBody(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if dest != fakeDest {
-			t.Errorf("expected destination, got %q", dest[:50]+"...")
+		if dest != want {
+			t.Errorf("expected destination, got %q", dest)
 		}
 	})
 
@@ -256,8 +259,8 @@ func TestJumpServiceLookupWithBody(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if dest != fakeDest {
-			t.Errorf("expected destination, got %q", dest[:50]+"...")
+		if dest != want {
+			t.Errorf("expected destination, got %q", dest)
 		}
 	})
 
@@ -285,8 +288,37 @@ func TestJumpServiceLookupWithBody(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if dest != fakeDest {
+		if dest != want {
 			t.Errorf("expected destination extracted from HTML")
+		}
+	})
+
+	// What stats.i2p answers, without closing the connection. Most destinations
+	// don't end with AAAA.
+	t.Run("address helper link", func(t *testing.T) {
+		newDest := strings.Repeat("A", 512) + "BQAEAAcAAA=="
+		mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if encoding := r.Header.Get("Accept-Encoding"); encoding != "identity" {
+				t.Errorf("asked for encoding %q", encoding)
+			}
+			link := "http://" + r.URL.Query().Get("a") + "/?i2paddresshelper=" + url.QueryEscape(newDest) + "#!sig%3dabc"
+			fmt.Fprintf(w, `<html><head><title>Jump Results</title>
+<meta http-equiv="Refresh" content="4; url=%s">
+</head><body><b>Success!</b><p>
+Redirecting you to <a href="%s">forum.i2p</a></body></html>`, link, link)
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+		}))
+		defer mockServer.Close()
+		mockServer.Client().Timeout = 5 * time.Second
+
+		js := NewJumpService(mockServer.Client(), mockServer.URL)
+		dest, err := js.Lookup("forum.i2p")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := i2pkeys.I2PAddr(newDest).Base32(); dest != want {
+			t.Errorf("expected %q, got %q", want, dest)
 		}
 	})
 }
@@ -485,7 +517,7 @@ func TestStripPort(t *testing.T) {
 // Why: This is the actual code path used in DialContext — must handle all cases.
 func TestResolveJump(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hostname := r.URL.Query().Get("q")
+		hostname := r.URL.Query().Get("a")
 		if hostname == "forum.i2p" {
 			http.Redirect(w, r, "http://resolved.b32.i2p/", http.StatusFound)
 			return
