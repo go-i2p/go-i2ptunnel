@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -95,7 +96,7 @@ func (h *HTTPClient) connectDial(network, addr string) (net.Conn, error) {
 		err  error
 	)
 	if !IsI2PAddress(host) {
-		conn, err = dialOutproxySnapshot(outproxy, h.Garlic, network, addr)
+		conn, err = outproxy.Connect(h.Garlic, network, addr)
 	} else {
 		addr = resolveJumpSnapshot(jump, addr)
 		conn, err = h.Garlic.Dial(network, addr)
@@ -144,6 +145,11 @@ func (h *HTTPClient) Start() error {
 	proxy := goproxy.NewProxyHttpServer()
 	h.ProxyHttpServer = proxy
 	h.ProxyHttpServer.Tr.DialContext = h.DialContext
+	h.ProxyHttpServer.Tr.Proxy = func(req *http.Request) (*url.URL, error) {
+		h.fieldsMu.RLock()
+		defer h.fieldsMu.RUnlock()
+		return h.Outproxy.ProxyFor(req.URL.Host)
+	}
 	// Route HTTPS CONNECT requests through outproxy for clearnet addresses.
 	// Without this, only plain HTTP requests would be outproxied.
 	h.ProxyHttpServer.ConnectDial = h.connectDial

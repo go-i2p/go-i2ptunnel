@@ -37,9 +37,12 @@ your clearnet traffic. Only use trusted outproxies for sensitive traffic.
 **/
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"net"
+	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -133,15 +136,93 @@ func dialOutproxySnapshot(outproxy *Outproxy, garlic interface {
 			stripPort(addr),
 		)
 	}
-	outproxyAddr := outproxy.Address
-	if !strings.Contains(outproxyAddr, ":") {
-		outproxyAddr = net.JoinHostPort(outproxyAddr, "80")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), outproxyDialTimeout)
 	defer cancel()
-	conn, err := garlic.DialContext(ctx, network, outproxyAddr)
+	conn, err := garlic.DialContext(ctx, network, outproxy.dialAddress())
 	if err != nil {
 		return nil, fmt.Errorf("outproxy dial failed (%s): %w", outproxy.Address, err)
 	}
 	return conn, nil
+}
+
+// connectTimeout is how long the outproxy may take to open a connection.
+const connectTimeout = 60 * time.Second
+
+// ProxyFor returns the outproxy as proxy for requests to host, or nil for I2P
+// hosts. It is an error if host may not or can not be reached.
+func (o *Outproxy) ProxyFor(host string) (*url.URL, error) {
+	if IsI2PAddress(host) {
+		return nil, nil
+	}
+	if isLocalHost(host) {
+		return nil, fmt.Errorf("local address %s is not opened through the proxy", stripPort(host))
+	}
+	if !o.IsActive() {
+		return nil, fmt.Errorf("clearnet address %s cannot be reached: no outproxy configured", stripPort(host))
+	}
+	return &url.URL{Scheme: "http", Host: o.dialAddress()}, nil
+}
+
+// dialAddress returns the address of the outproxy with a port, 80 by default.
+func (o *Outproxy) dialAddress() string {
+	if strings.Contains(o.Address, ":") {
+		return o.Address
+	}
+	return net.JoinHostPort(o.Address, "80")
+}
+
+// DialedAt reports whether addr is the address the outproxy is dialed at.
+func (o *Outproxy) DialedAt(addr string) bool {
+	return o.IsActive() && addr == o.dialAddress()
+}
+
+// Connect opens a connection to addr through the outproxy, for a CONNECT request.
+func (o *Outproxy) Connect(garlic interface {
+	DialContext(ctx context.Context, network, addr string) (net.Conn, error)
+}, network, addr string,
+) (net.Conn, error) {
+	if _, err := o.ProxyFor(addr); err != nil {
+		return nil, err
+	}
+	conn, err := dialOutproxySnapshot(o, garlic, network, addr)
+	if err != nil {
+		return nil, err
+	}
+	_ = conn.SetDeadline(time.Now().Add(connectTimeout))
+	reader := bufio.NewReader(conn)
+	_, err = fmt.Fprintf(conn, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", addr, addr)
+	var resp *http.Response
+	if err == nil {
+		resp, err = http.ReadResponse(reader, &http.Request{Method: http.MethodConnect})
+	}
+	if err == nil && resp.StatusCode != http.StatusOK {
+		err = fmt.Errorf("answered %s", resp.Status)
+	}
+	if err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("outproxy %s did not connect to %s: %w", o.Address, addr, err)
+	}
+	_ = conn.SetDeadline(time.Time{})
+	return &bufferedConn{Conn: conn, reader: reader}, nil
+}
+
+// bufferedConn reads what reader already has before the rest of the connection.
+type bufferedConn struct {
+	net.Conn
+	reader *bufio.Reader
+}
+
+func (c *bufferedConn) Read(b []byte) (int, error) { return c.reader.Read(b) }
+
+// isLocalHost reports whether host is on this computer or in a private network,
+// or has no dot, like the names of computers in a home network.
+func isLocalHost(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.ToLower(strings.TrimSuffix(strings.Trim(host, "[]"), "."))
+	if ip := net.ParseIP(host); ip != nil {
+		return !ip.IsGlobalUnicast() || ip.IsPrivate()
+	}
+	return !strings.Contains(host, ".") || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local")
 }

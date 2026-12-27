@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -135,6 +136,10 @@ func (h *HTTPBidirectional) startHTTPProxy() (chan error, error) {
 	proxy := goproxy.NewProxyHttpServer()
 	h.proxyServer = proxy
 	proxy.Tr.DialContext = h.DialContext
+	proxy.Tr.Proxy = func(req *http.Request) (*url.URL, error) {
+		return h.Outproxy.ProxyFor(req.URL.Host)
+	}
+	proxy.ConnectDial = h.connectDial
 
 	proxyAddr := net.JoinHostPort(h.TunnelConfig.Interface, strconv.Itoa(h.TunnelConfig.Port))
 	proxyListener, err := net.Listen("tcp", proxyAddr)
