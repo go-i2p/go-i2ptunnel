@@ -54,7 +54,7 @@ func (h *HTTPClient) DialContext(ctx context.Context, network, addr string) (c n
 	h.fieldsMu.RUnlock()
 	// Clearnet addresses (non-.i2p) are routed through the outproxy.
 	// I2P addresses are dialed directly after jump service resolution.
-	if !IsI2PAddress(host) {
+	if !IsI2PAddress(host) || outproxy.DialedAt(addr) {
 		return dialOutproxySnapshot(outproxy, h.Garlic, network, addr)
 	}
 	// Resolve human-readable .i2p hostnames via jump service before dialing.
@@ -75,7 +75,7 @@ func (h *HTTPClient) Dial(network, addr string) (c net.Conn, err error) {
 	outproxy := h.Outproxy
 	h.fieldsMu.RUnlock()
 	// Clearnet addresses route through outproxy; I2P addresses dial directly.
-	if !IsI2PAddress(host) {
+	if !IsI2PAddress(host) || outproxy.DialedAt(addr) {
 		return dialOutproxySnapshot(outproxy, h.Garlic, network, addr)
 	}
 	// Resolve human-readable .i2p hostnames via jump service before dialing.

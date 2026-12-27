@@ -1,6 +1,12 @@
 package httpclient
 
 import (
+	"context"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
@@ -436,4 +442,106 @@ func searchString(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+// dialerTo dials address, whatever is asked for, and records what was.
+type dialerTo struct {
+	address string
+	dialed  []string
+}
+
+func (d *dialerTo) DialContext(_ context.Context, network, addr string) (net.Conn, error) {
+	d.dialed = append(d.dialed, addr)
+	return net.Dial(network, d.address)
+}
+
+// TestOutproxyRequests verifies that the outproxy gets requests a proxy
+// understands, for HTTP and for HTTPS.
+// Why: It got the requests a web server would get, and TLS without a CONNECT.
+// Design: A local HTTP proxy stands in for the outproxy.
+func TestOutproxyRequests(t *testing.T) {
+	var requests []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.Method+" "+r.RequestURI)
+		if r.Method != http.MethodConnect {
+			_, _ = io.WriteString(w, "page")
+			return
+		}
+		if r.Host != "example.com:443" {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		conn, _, _ := w.(http.Hijacker).Hijack()
+		defer func() { _ = conn.Close() }()
+		// The first data arrives together with the answer.
+		_, _ = io.WriteString(conn, "HTTP/1.1 200 OK\r\n\r\nhello")
+	}))
+	defer upstream.Close()
+	garlic := &dialerTo{address: upstream.Listener.Addr().String()}
+	outproxy := &Outproxy{Address: "exit.i2p", Enabled: true}
+
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: garlic.DialContext,
+		Proxy:       func(req *http.Request) (*url.URL, error) { return outproxy.ProxyFor(req.URL.Host) },
+	}}
+	resp, err := client.Get("http://example.com/page")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+
+	conn, err := outproxy.Connect(garlic, "tcp", "example.com:443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if data, _ := io.ReadAll(conn); string(data) != "hello" {
+		t.Errorf("got %q through the connection", data)
+	}
+	if _, err := outproxy.Connect(garlic, "tcp", "blocked.com:443"); err == nil || !contains(err.Error(), "403") {
+		t.Errorf("refused connection: got error %v", err)
+	}
+
+	want := []string{"GET http://example.com/page", "CONNECT example.com:443", "CONNECT blocked.com:443"}
+	if len(requests) != len(want) {
+		t.Fatalf("got requests %q, want %q", requests, want)
+	}
+	for i := range want {
+		if requests[i] != want[i] {
+			t.Errorf("got request %q, want %q", requests[i], want[i])
+		}
+	}
+	for _, addr := range garlic.dialed {
+		if !outproxy.DialedAt(addr) {
+			t.Errorf("dialed %q", addr)
+		}
+	}
+}
+
+// TestProxyFor verifies which hosts go to the outproxy.
+// Why: Addresses in the user's own network must not be sent to it.
+func TestProxyFor(t *testing.T) {
+	outproxy := &Outproxy{Address: "exit.i2p:8888", Enabled: true}
+	for host, want := range map[string]string{
+		"example.com":      "http://exit.i2p:8888",
+		"example.com:8080": "http://exit.i2p:8888",
+		"8.8.8.8":          "http://exit.i2p:8888",
+		"example.i2p":      "direct",
+		"localhost:80":     "refused",
+		"router.local":     "refused",
+		"printer":          "refused",
+		"127.0.0.1:7657":   "refused",
+		"192.168.1.1":      "refused",
+		"[::1]:80":         "refused",
+	} {
+		got := "refused"
+		if proxy, err := outproxy.ProxyFor(host); err == nil && proxy == nil {
+			got = "direct"
+		} else if err == nil {
+			got = proxy.String()
+		}
+		if got != want {
+			t.Errorf("%s: got %s, want %s", host, got, want)
+		}
+	}
 }

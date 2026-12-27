@@ -25,7 +25,7 @@ func (h *HTTPBidirectional) DialContext(ctx context.Context, network, addr strin
 	if host == "" {
 		host = addr
 	}
-	if !httpclient.IsI2PAddress(host) {
+	if !httpclient.IsI2PAddress(host) || h.Outproxy.DialedAt(addr) {
 		return h.dialOutproxy(ctx, network, addr)
 	}
 	addr = h.resolveJump(addr)
@@ -36,6 +36,14 @@ func (h *HTTPBidirectional) DialContext(ctx context.Context, network, addr strin
 // See DialContext for routing details.
 func (h *HTTPBidirectional) Dial(network, addr string) (net.Conn, error) {
 	return h.DialContext(context.Background(), network, addr)
+}
+
+// connectDial opens the connection for a CONNECT request.
+func (h *HTTPBidirectional) connectDial(network, addr string) (net.Conn, error) {
+	if !httpclient.IsI2PAddress(addr) {
+		return h.Outproxy.Connect(h.Garlic, network, addr)
+	}
+	return h.Dial(network, addr)
 }
 
 // resolveJump attempts to resolve a human-readable .i2p hostname using the
