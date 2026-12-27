@@ -424,7 +424,8 @@ sudo systemctl start i2ptunnel-webui
 ```
 
 The web UI will load all configs and let you start/stop/configure each
-tunnel individually from `http://127.0.0.1:8089`.
+tunnel individually from `http://127.0.0.1:8089`. Tunnels with
+`startOnLoad: true` under `options` start together with the web UI.
 
 ## Next Steps
 

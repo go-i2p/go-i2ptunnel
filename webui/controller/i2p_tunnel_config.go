@@ -28,6 +28,8 @@ It uses ../templates/i2ptunnelconfig.html as an HTML template
 type Config struct {
 	i2ptunnel.I2PTunnel
 	configPath string // Store config file path for persistence
+	// startOnLoad tells whether the tunnel starts together with the web UI.
+	startOnLoad bool
 }
 
 // ConfigData holds data for rendering the configuration template
@@ -37,7 +39,9 @@ type ConfigData struct {
 	Type    string
 	Target  string
 	Options map[string]string
-	Error   string
+	// StartOnLoad is the current choice of "Start Automatically"
+	StartOnLoad bool
+	Error       string
 }
 
 // ServeHTTP handles both GET (display config form) and POST (save config)
@@ -55,11 +59,12 @@ func (c *Config) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // handleGetConfig displays the configuration form with current settings
 func (c *Config) handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	data := ConfigData{
-		Name:    c.Name(),
-		ID:      c.ID(),
-		Type:    c.Type(),
-		Target:  c.Target(),
-		Options: c.Options(),
+		Name:        c.Name(),
+		ID:          c.ID(),
+		Type:        c.Type(),
+		Target:      c.Target(),
+		Options:     c.Options(),
+		StartOnLoad: c.startOnLoad,
 	}
 
 	if err := templates.I2PTunnelConfigTemplate.Execute(w, data); err != nil {
@@ -87,6 +92,10 @@ func (c *Config) handlePostConfig(w http.ResponseWriter, r *http.Request) {
 	if err := c.SetOptions(newOptions); err != nil {
 		c.renderConfigWithError(w, fmt.Sprintf("Failed to apply options: %v", err))
 		return
+	}
+	// The options form on the control page does not have this field.
+	if value := r.FormValue(startOnLoadKey); value != "" {
+		c.startOnLoad = isTrue(value)
 	}
 	c.saveAndRedirect(w, r)
 }
@@ -158,12 +167,13 @@ func validateAndSetPort(portStr string, newOptions map[string]string) string {
 // renderConfigWithError displays the config form with an error message
 func (c *Config) renderConfigWithError(w http.ResponseWriter, errMsg string) {
 	data := ConfigData{
-		Name:    c.Name(),
-		ID:      c.ID(),
-		Type:    c.Type(),
-		Target:  c.Target(),
-		Options: c.Options(),
-		Error:   errMsg,
+		Name:        c.Name(),
+		ID:          c.ID(),
+		Type:        c.Type(),
+		Target:      c.Target(),
+		Options:     c.Options(),
+		StartOnLoad: c.startOnLoad,
+		Error:       errMsg,
 	}
 	w.WriteHeader(http.StatusBadRequest)
 	templates.I2PTunnelConfigTemplate.Execute(w, data)
@@ -171,7 +181,7 @@ func (c *Config) renderConfigWithError(w http.ResponseWriter, errMsg string) {
 
 // saveConfig persists the current tunnel configuration to disk in YAML format.
 func (c *Config) saveConfig() error {
-	data, err := marshalTunnelConfig(c.Name(), c.Type(), c.Target(), c.Options())
+	data, err := marshalTunnelConfig(c.Name(), c.Type(), c.Target(), c.Options(), c.startOnLoad)
 	if err != nil {
 		return err
 	}
@@ -191,8 +201,11 @@ func (c *Config) saveConfig() error {
 }
 
 // marshalTunnelConfig builds and marshals the YAML config structure.
-func marshalTunnelConfig(name, tunnelType, target string, opts map[string]string) ([]byte, error) {
+func marshalTunnelConfig(name, tunnelType, target string, opts map[string]string, startOnLoad bool) ([]byte, error) {
 	tunnelConfig := buildTunnelConfigFields(name, tunnelType, target, opts)
+	if startOnLoad {
+		tunnelConfig["options"] = map[string]interface{}{startOnLoadKey: true}
+	}
 	config := map[string]interface{}{
 		"tunnels": map[string]interface{}{
 			name: tunnelConfig,
@@ -234,8 +247,32 @@ func NewConfig(yamlFile string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	startOnLoad, err := readStartOnLoad(yamlFile)
+	if err != nil {
+		return nil, err
+	}
 	return &Config{
-		I2PTunnel:  tunnel,
-		configPath: yamlFile,
+		I2PTunnel:   tunnel,
+		configPath:  yamlFile,
+		startOnLoad: startOnLoad,
 	}, nil
+}
+
+// startOnLoadKey is the option, named as in Java I2P, that starts a tunnel
+// together with the web UI.
+const startOnLoadKey = "startOnLoad"
+
+// readStartOnLoad returns the startOnLoad option of a configuration file.
+func readStartOnLoad(path string) (bool, error) {
+	cfg, err := i2ptunnel.ParseConfigFile(path)
+	if err != nil {
+		return false, err
+	}
+	return isTrue(cfg.Tunnel[startOnLoadKey]), nil
+}
+
+// isTrue reads a boolean that may be a string, depending on the config format.
+func isTrue(value interface{}) bool {
+	b, err := strconv.ParseBool(fmt.Sprint(value))
+	return err == nil && b
 }

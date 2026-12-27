@@ -24,6 +24,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to initialize controller group from %q: %v", *configDir, err)
 	}
+	controllerGroup.StartOnLoad()
 	if err := http.Serve(ln, controllerGroup); err != nil {
 		log.Fatalf("http server error: %v", err)
 	}

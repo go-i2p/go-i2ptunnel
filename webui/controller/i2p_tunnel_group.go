@@ -2,6 +2,7 @@ package controller
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -248,6 +249,9 @@ func buildTunnelConfigMap(r *http.Request, name, tunnelType string) (map[string]
 	if iface := r.FormValue("interface"); iface != "" {
 		cfg["interface"] = iface
 	}
+	if isTrue(r.FormValue(startOnLoadKey)) {
+		cfg["options"] = map[string]interface{}{startOnLoadKey: true}
+	}
 	if err := applyI2CPConfig(r, cfg); err != nil {
 		return nil, err
 	}
@@ -303,6 +307,21 @@ func NewControllerGroup(directory string) (*ControllerGroup, error) {
 	}
 	group.metricsHandler = metrics.NewHandler(registry, group.tunnelStatus)
 	return group, nil
+}
+
+// StartOnLoad starts the tunnels that have startOnLoad set. It does not wait
+// for them, since Start blocks for as long as a tunnel runs.
+func (cg *ControllerGroup) StartOnLoad() {
+	for _, c := range cg.I2PTunnels {
+		if !c.startOnLoad {
+			continue
+		}
+		go func() {
+			if err := c.Start(); err != nil {
+				log.Printf("failed to start tunnel %q: %v", c.Name(), err)
+			}
+		}()
+	}
 }
 
 // loadControllersFromFiles loads each non-directory config file and registers metrics.
