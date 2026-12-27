@@ -34,6 +34,7 @@ import (
 	"time"
 
 	httpinspector "github.com/go-i2p/go-connfilter/http"
+	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 	"github.com/go-i2p/go-i2ptunnel/lib/metrics"
 	"github.com/go-i2p/onramp"
@@ -259,6 +260,34 @@ func validateHTTPClientOpts(opts map[string]string) error {
 	return nil
 }
 
+// ConfigOptions returns the proxy settings under options in the configuration
+// file, in the form SetOptions takes them. An outproxy is enabled if there is
+// no outproxy.enabled.
+func ConfigOptions(config i2pconv.TunnelConfig) map[string]string {
+	opts := make(map[string]string)
+	for _, key := range []string{"jumpservice", "outproxy", "outproxy.enabled"} {
+		if value, ok := config.Tunnel[key]; ok {
+			opts[key] = fmt.Sprint(value)
+		}
+	}
+	if _, ok := opts["outproxy.enabled"]; !ok && opts["outproxy"] != "" {
+		opts["outproxy.enabled"] = "true"
+	}
+	return opts
+}
+
+// applyConfigOptions applies the proxy settings of config.
+func (h *HTTPClient) applyConfigOptions(config i2pconv.TunnelConfig) error {
+	opts := ConfigOptions(config)
+	if err := validateHTTPClientOpts(opts); err != nil {
+		return err
+	}
+	h.fieldsMu.Lock()
+	defer h.fieldsMu.Unlock()
+	h.applyHTTPClientOpts(opts)
+	return nil
+}
+
 // applyHTTPClientOpts applies pre-validated options under the caller's fieldsMu.
 func (h *HTTPClient) applyHTTPClientOpts(opts map[string]string) {
 	if jumpURL, ok := opts["jumpservice"]; ok {
@@ -316,6 +345,9 @@ func (h *HTTPClient) LoadConfig(path string) error {
 	}
 	if newConfig.Type != "httpclient" {
 		return fmt.Errorf("config file contains %s tunnel, expected httpclient", newConfig.Type)
+	}
+	if err := h.applyConfigOptions(*newConfig); err != nil {
+		return err
 	}
 	h.TunnelConfig = *newConfig
 	return nil
