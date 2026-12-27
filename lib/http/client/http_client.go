@@ -147,20 +147,19 @@ func (h *HTTPClient) Start() error {
 	// Route HTTPS CONNECT requests through outproxy for clearnet addresses.
 	// Without this, only plain HTTP requests would be outproxied.
 	h.ProxyHttpServer.ConnectDial = h.connectDial
+	FilterProxy(proxy, h.Config)
 	// set up local listener
 	listener, err := net.Listen("tcp", net.JoinHostPort(h.Interface, strconv.Itoa(h.Port)))
 	if err != nil {
 		return err
 	}
-	// set up httpinspector listener
-	listenerInspector := httpinspector.New(listener, h.Config)
 	h.Server = &http.Server{}
 	h.Server.Handler = h.ProxyHttpServer
 	h.SetStatus(i2ptunnel.I2PTunnelStatusRunning)
 	if h.Metrics != nil {
 		h.Metrics.RecordStart()
 	}
-	if err := h.Server.Serve(listenerInspector); err != nil && err != http.ErrServerClosed {
+	if err := h.Server.Serve(listener); err != nil && err != http.ErrServerClosed {
 		h.SetStatus(i2ptunnel.I2PTunnelStatusFailed)
 		h.RecordError(err)
 		return err

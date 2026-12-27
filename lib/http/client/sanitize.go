@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 
+	"github.com/elazarl/goproxy"
 	httpinspector "github.com/go-i2p/go-connfilter/http"
 )
 
@@ -52,4 +53,27 @@ func DefaultHTTPClientConfig() httpinspector.Config {
 // Removes potentially identifying headers from requests.
 func ApplyHTTPClientFilters(listener net.Listener) net.Listener {
 	return httpinspector.New(listener, DefaultHTTPClientConfig())
+}
+
+// FilterProxy applies the callbacks of config to every request and response of
+// proxy. An inspector around the listener does not work for a proxy: it rewrites
+// requests to the form for web servers and only sees the first one of a connection.
+func FilterProxy(proxy *goproxy.ProxyHttpServer, config httpinspector.Config) {
+	proxy.OnRequest().DoFunc(func(req *http.Request, _ *goproxy.ProxyCtx) (*http.Request, *http.Response) {
+		if config.OnRequest != nil {
+			if err := config.OnRequest(req); err != nil {
+				return req, goproxy.NewResponse(req, goproxy.ContentTypeText, http.StatusForbidden, err.Error())
+			}
+		}
+		return req, nil
+	})
+	proxy.OnResponse().DoFunc(func(resp *http.Response, ctx *goproxy.ProxyCtx) *http.Response {
+		if resp != nil && config.OnResponse != nil {
+			if err := config.OnResponse(resp); err != nil {
+				_ = resp.Body.Close()
+				return goproxy.NewResponse(ctx.Req, goproxy.ContentTypeText, http.StatusBadGateway, err.Error())
+			}
+		}
+		return resp
+	})
 }
