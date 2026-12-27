@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
@@ -53,18 +54,14 @@ func (h *HTTPClient) DialContext(ctx context.Context, network, addr string) (c n
 	}
 	// Snapshot fields under fieldsMu to prevent races with SetOptions.
 	h.fieldsMu.RLock()
-	jump := h.Jump
 	outproxy := h.Outproxy
 	h.fieldsMu.RUnlock()
 	// Clearnet addresses (non-.i2p) are routed through the outproxy.
-	// I2P addresses are dialed directly after jump service resolution.
+	// I2P addresses are dialed directly.
 	if !IsI2PAddress(host) || outproxy.DialedAt(addr) {
 		return dialOutproxySnapshot(outproxy, h.Garlic, network, addr)
 	}
-	// Resolve human-readable .i2p hostnames via jump service before dialing.
-	// Base32 addresses (*.b32.i2p) bypass this — SAM handles them directly.
-	addr = resolveJumpSnapshot(jump, addr)
-	return h.Garlic.DialContext(ctx, network, addr)
+	return DialI2P(ctx, h.Garlic, h.resolveJump, network, addr)
 }
 
 // Dial connects to addr over the I2P network without an explicit context.
@@ -75,16 +72,29 @@ func (h *HTTPClient) Dial(network, addr string) (c net.Conn, err error) {
 	}
 	// Snapshot fields under fieldsMu to prevent races with SetOptions.
 	h.fieldsMu.RLock()
-	jump := h.Jump
 	outproxy := h.Outproxy
 	h.fieldsMu.RUnlock()
 	// Clearnet addresses route through outproxy; I2P addresses dial directly.
 	if !IsI2PAddress(host) || outproxy.DialedAt(addr) {
 		return dialOutproxySnapshot(outproxy, h.Garlic, network, addr)
 	}
-	// Resolve human-readable .i2p hostnames via jump service before dialing.
-	addr = resolveJumpSnapshot(jump, addr)
-	return h.Garlic.Dial(network, addr)
+	return DialI2P(context.Background(), h.Garlic, h.resolveJump, network, addr)
+}
+
+// DialI2P connects to an .i2p address. It only asks the jump service, with
+// resolve, for a name that the router doesn't know.
+func DialI2P(ctx context.Context, garlic interface {
+	DialContext(ctx context.Context, network, addr string) (net.Conn, error)
+}, resolve func(addr string) string, network, addr string) (net.Conn, error) {
+	conn, err := garlic.DialContext(ctx, network, addr)
+	if err == nil || !strings.Contains(err.Error(), "Unable to resolve") {
+		return conn, err
+	}
+	resolved := resolve(addr)
+	if resolved == addr {
+		return nil, err
+	}
+	return garlic.DialContext(ctx, network, resolved)
 }
 
 // resolveJump attempts to resolve a human-readable .i2p hostname using

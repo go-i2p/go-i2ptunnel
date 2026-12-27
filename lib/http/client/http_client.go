@@ -89,7 +89,6 @@ func (h *HTTPClient) connectDial(network, addr string) (net.Conn, error) {
 	}
 	// Snapshot fields under fieldsMu to prevent races with SetOptions.
 	h.fieldsMu.RLock()
-	jump := h.Jump
 	outproxy := h.Outproxy
 	h.fieldsMu.RUnlock()
 	var (
@@ -99,8 +98,7 @@ func (h *HTTPClient) connectDial(network, addr string) (net.Conn, error) {
 	if !IsI2PAddress(host) {
 		conn, err = outproxy.Connect(h.Garlic, network, addr)
 	} else {
-		addr = resolveJumpSnapshot(jump, addr)
-		conn, err = h.Garlic.Dial(network, addr)
+		conn, err = DialI2P(context.Background(), h.Garlic, h.resolveJump, network, addr)
 	}
 	if err != nil {
 		if h.Metrics != nil {
