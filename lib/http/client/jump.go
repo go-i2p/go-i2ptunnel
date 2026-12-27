@@ -19,7 +19,7 @@ its address book first, the jump service is asked for names it doesn't know.
                     |
                    No
                     |
-         Query jump service: http://stats.i2p/cgi-bin/jump.cgi?q=forum.i2p
+         Query jump service: http://stats.i2p/cgi-bin/jump.cgi?a=forum.i2p
                     |
          Parse base64 destination from response
                     |
@@ -33,12 +33,16 @@ The jump service URL is configurable. Default: http://stats.i2p/cgi-bin/jump.cgi
 **/
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/go-i2p/i2pkeys"
 )
 
 // DefaultJumpServiceURL is the standard I2P jump service endpoint.
@@ -147,7 +151,7 @@ func NeedsJump(host string) bool {
 // Returns the cached result if available and not expired.
 // On cache miss, queries the configured jump service.
 //
-// Returns the destination string (base32 or base64) and any error.
+// Returns the base32 address and any error.
 // The caller should use the returned destination to connect via SAM.
 func (j *JumpService) Lookup(hostname string) (string, error) {
 	hostname = stripPort(hostname)
@@ -244,7 +248,7 @@ const maxResponseBody = 4096
 //
 // This implementation handles all three cases.
 func (j *JumpService) query(hostname string) (string, error) {
-	reqURL := j.url + "?q=" + hostname
+	reqURL := j.url + "?a=" + hostname
 
 	// Build request manually to avoid following redirects automatically.
 	// Jump services often respond with a 302 redirect to the resolved
@@ -253,6 +257,8 @@ func (j *JumpService) query(hostname string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to create request: %w", err)
 	}
+	// stats.i2p only completes a compressed answer when the connection closes.
+	req.Header.Set("Accept-Encoding", "identity")
 
 	// Snapshot the client pointer under lock to avoid racing with SetClient.
 	j.mu.RLock()
@@ -302,17 +308,49 @@ func parseJumpRedirect(resp *http.Response) (string, error) {
 	return dest, nil
 }
 
-// parseJumpBody reads the response body and extracts the destination.
+// parseJumpBody reads the response body and extracts the destination. It stops
+// at an address helper link, as stats.i2p can keep the connection open after it.
 func parseJumpBody(resp *http.Response, hostname string) (string, error) {
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
-	if err != nil {
-		return "", fmt.Errorf("failed to read jump service response: %w", err)
+	reader := bufio.NewReader(io.LimitReader(resp.Body, maxResponseBody))
+	var body strings.Builder
+	var dest string
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil && err != io.EOF {
+			return "", fmt.Errorf("failed to read jump service response: %w", err)
+		}
+		body.WriteString(line)
+		if dest = parseAddressHelper(line); dest != "" {
+			break
+		}
+		if err == io.EOF {
+			dest = parseDestinationFromBody(body.String(), hostname)
+			break
+		}
 	}
-	dest := parseDestinationFromBody(string(body), hostname)
 	if dest == "" {
 		return "", fmt.Errorf("jump service returned no destination for %s", hostname)
 	}
-	return dest, nil
+	if strings.HasSuffix(dest, ".b32.i2p") {
+		return dest, nil
+	}
+	// Garlic only dials .i2p addresses.
+	addr, err := i2pkeys.NewI2PAddrFromString(dest)
+	if err != nil {
+		return "", fmt.Errorf("jump service returned an invalid destination for %s: %w", hostname, err)
+	}
+	return addr.Base32(), nil
+}
+
+// parseAddressHelper returns the address in a link like
+// http://hostname/?i2paddresshelper=destination, or "" if there is none.
+func parseAddressHelper(line string) string {
+	_, helper, _ := strings.Cut(line, "i2paddresshelper=")
+	if end := strings.IndexAny(helper, "&#\"'<> \r\n"); end >= 0 {
+		helper = helper[:end]
+	}
+	helper, _ = url.PathUnescape(helper)
+	return helper
 }
 
 // parseDestinationFromBody tries to extract a base64 I2P destination
