@@ -55,16 +55,51 @@ func TestDefaultHTTPClientConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("preserves existing User-Agent", func(t *testing.T) {
-		req, _ := http.NewRequest("GET", "http://example.i2p", nil)
-		req.Header.Set("User-Agent", "CustomBrowser/1.0")
+	t.Run("replaces existing User-Agent", func(t *testing.T) {
+		for url, want := range map[string]string{
+			"http://example.i2p":  userAgentI2P,
+			"http://example.com/": userAgentClearnet,
+		} {
+			req, _ := http.NewRequest("GET", url, nil)
+			req.Header.Set("User-Agent", "CustomBrowser/1.0")
 
-		if err := config.OnRequest(req); err != nil {
-			t.Fatalf("OnRequest returned error: %v", err)
+			if err := config.OnRequest(req); err != nil {
+				t.Fatalf("OnRequest returned error: %v", err)
+			}
+
+			if got := req.Header.Get("User-Agent"); got != want {
+				t.Errorf("%s: got User-Agent %q, want %q", url, got, want)
+			}
 		}
+	})
 
-		if req.Header.Get("User-Agent") != "CustomBrowser/1.0" {
-			t.Error("Non-empty User-Agent should not be replaced")
+	t.Run("strips what identifies the browser", func(t *testing.T) {
+		tests := []struct {
+			header, value string
+			keep          bool
+		}{
+			{"Accept-Language", "de-AT,de;q=0.9", false},
+			{"Accept-Charset", "utf-8", false},
+			{"Accept-Encoding", "gzip", true},
+			{"From", "user@example.com", false},
+			{"Referer", "http://other.i2p/page", false},
+			{"Referer", "http://example.i2p/page", true},
+			{"Authorization", "NTLM TlRMTVNTUAAB", false},
+			{"Authorization", "Negotiate TlRMTVNTUAAB", false},
+			{"Authorization", "Basic dXNlcjpwYXNz", true},
+			{"Cookie", "session=1", true},
+		}
+		for _, tt := range tests {
+			req, _ := http.NewRequest("GET", "http://example.i2p", nil)
+			req.Header.Set(tt.header, tt.value)
+
+			if err := config.OnRequest(req); err != nil {
+				t.Fatalf("OnRequest returned error: %v", err)
+			}
+
+			if kept := req.Header.Get(tt.header) == tt.value; kept != tt.keep {
+				t.Errorf("%s: %s kept: %v, want %v", tt.header, tt.value, kept, tt.keep)
+			}
 		}
 	})
 

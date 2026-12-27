@@ -3,12 +3,21 @@ package httpclient
 import (
 	"net"
 	"net/http"
+	"net/url"
+	"strings"
 
 	httpinspector "github.com/go-i2p/go-connfilter/http"
 )
 
+// The User-Agent for all requests, the same as Java I2P sends, so that users
+// can't be told apart by it.
+const (
+	userAgentI2P      = "MYOB/6.66 (AN/ON)"
+	userAgentClearnet = "Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0"
+)
+
 // defaultHTTPClientRequestFilter removes headers that could leak identity
-// or system information and normalizes User-Agent.
+// or system information and replaces the User-Agent.
 func defaultHTTPClientRequestFilter(req *http.Request) error {
 	headersToRemove := []string{
 		"X-Forwarded-For",
@@ -22,15 +31,34 @@ func defaultHTTPClientRequestFilter(req *http.Request) error {
 		"X-Client-IP",
 		"X-Host",
 		"X-ProxyUser-Ip",
+		"From",
 	}
 
 	for _, header := range headersToRemove {
 		req.Header.Del(header)
 	}
 
-	// Normalize User-Agent to prevent fingerprinting
-	if ua := req.Header.Get("User-Agent"); ua == "" {
-		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; rv:102.0) Gecko/20100101 Firefox/102.0")
+	// Accept-Language and the like tell the language and the browser.
+	for header := range req.Header {
+		if strings.HasPrefix(header, "Accept-") && header != "Accept-Encoding" {
+			req.Header.Del(header)
+		}
+	}
+
+	// Other sites must not learn where the user comes from.
+	if referer, err := url.Parse(req.Referer()); err != nil || !strings.EqualFold(referer.Host, req.Host) {
+		req.Header.Del("Referer")
+	}
+
+	// NTLM sends the name of the user and of the computer.
+	if auth := strings.ToLower(req.Header.Get("Authorization")); strings.HasPrefix(auth, "ntlm") || strings.HasPrefix(auth, "negotiate") {
+		req.Header.Del("Authorization")
+	}
+
+	if IsI2PAddress(req.Host) {
+		req.Header.Set("User-Agent", userAgentI2P)
+	} else {
+		req.Header.Set("User-Agent", userAgentClearnet)
 	}
 
 	return nil
@@ -38,7 +66,7 @@ func defaultHTTPClientRequestFilter(req *http.Request) error {
 
 // DefaultHTTPClientConfig returns an httpinspector.Config pre-configured with
 // privacy-protecting defaults for HTTP client tunnels. It strips identifying
-// headers and normalizes User-Agent to prevent fingerprinting.
+// headers and replaces the User-Agent to prevent fingerprinting.
 func DefaultHTTPClientConfig() httpinspector.Config {
 	return httpinspector.Config{
 		OnRequest: defaultHTTPClientRequestFilter,
