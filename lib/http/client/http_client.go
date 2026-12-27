@@ -161,7 +161,7 @@ func (h *HTTPClient) Start() error {
 		return err
 	}
 	h.Server = &http.Server{}
-	h.Server.Handler = h.ProxyHttpServer
+	h.Server.Handler = flushHandler(h.ProxyHttpServer)
 	h.SetStatus(i2ptunnel.I2PTunnelStatusRunning)
 	if h.Metrics != nil {
 		h.Metrics.RecordStart()
