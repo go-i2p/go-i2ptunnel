@@ -215,6 +215,20 @@ go run ./cmd/web -config tunnels/ -host localhost -port 8089
 Open `http://localhost:8089` in your browser. The dashboard shows all
 configured tunnels with start/stop controls and configuration editing.
 
+To start a tunnel together with the web UI, choose **Start Automatically** in
+its configuration, or set `startOnLoad` in its file:
+
+```yaml
+tunnels:
+  http-proxy:
+    name: "http-proxy"
+    type: "httpclient"
+    interface: "127.0.0.1"
+    port: 4444
+    options:
+      startOnLoad: true
+```
+
 ## CLI Reference
 
 Every tunnel binary accepts the same flags:

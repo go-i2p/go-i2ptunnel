@@ -37,6 +37,7 @@ These options apply to **all** tunnel types.
 | `type` | string | ✅ | — | Tunnel type identifier. See [Valid Types](#valid-types). |
 | `port` | integer | — | `0` | Local listen port. Range: 1–65535. Ports below 1024 require root privileges and trigger a validation warning. Port `0` means auto-assign. |
 | `interface` | string | — | `""` | Local bind address. Must be a valid IP address. Empty string binds to all interfaces. `127.0.0.1` is recommended for security. |
+| `options.startOnLoad` | boolean | — | `false` | Start the tunnel together with the web UI. The CLI tools always start their tunnel. |
 
 ### Valid Types
 
