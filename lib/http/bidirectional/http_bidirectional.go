@@ -138,6 +138,7 @@ func (h *HTTPBidirectional) startHTTPProxy() (chan error, error) {
 	proxy := goproxy.NewProxyHttpServer()
 	h.proxyServer = proxy
 	proxy.Tr.DialContext = h.DialContext
+	httpclient.DecompressResponses(proxy)
 	proxy.Tr.Proxy = func(req *http.Request) (*url.URL, error) {
 		return h.Outproxy.ProxyFor(req.URL.Host)
 	}

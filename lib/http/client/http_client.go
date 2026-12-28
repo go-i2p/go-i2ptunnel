@@ -145,6 +145,7 @@ func (h *HTTPClient) Start() error {
 	proxy := goproxy.NewProxyHttpServer()
 	h.ProxyHttpServer = proxy
 	h.ProxyHttpServer.Tr.DialContext = h.DialContext
+	DecompressResponses(proxy)
 	h.ProxyHttpServer.Tr.Proxy = func(req *http.Request) (*url.URL, error) {
 		h.fieldsMu.RLock()
 		defer h.fieldsMu.RUnlock()
