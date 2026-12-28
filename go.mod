@@ -17,6 +17,7 @@ require (
 )
 
 require (
+	github.com/go-i2p/go-sam-bridge v0.1.70002-0.20261225165414-6de42461aee0
 	github.com/go-i2p/onramp v0.33.93-0.20261216072955-f248fb3b51ff
 	golang.org/x/time v0.16.0
 )
@@ -36,8 +37,7 @@ require (
 	github.com/go-i2p/go-i2cp v0.1.70002-0.20261226185610-03659634144c // indirect
 	github.com/go-i2p/go-i2p v0.1.70002-0.20261226211843-67b2913acd1e // indirect
 	github.com/go-i2p/go-nat-listener v0.1.70002-0.20261015233531-1e3cbd432928 // indirect
-	github.com/go-i2p/go-noise v0.1.70002-0.20261228060659-57eca8b2d279 // indirect
-	github.com/go-i2p/go-sam-bridge v0.1.70002-0.20261225165414-6de42461aee0 // indirect
+	github.com/go-i2p/go-noise v0.1.70002-0.20261226113558-97cbd3191edc // indirect
 	github.com/go-i2p/go-streaming v0.1.70002-0.20261201012753-a7c071ed1642 // indirect
 	github.com/go-i2p/go-unzip v0.0.0-20260908211820-1dfd2246ed68 // indirect
 	github.com/go-i2p/noise v1.1.70001-0.20261118202026-19560feb154e // indirect

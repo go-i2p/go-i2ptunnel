@@ -143,8 +143,32 @@ func TestI2PAddress(t *testing.T) {
 			addr:      "invalid!!!.b32.i2p",
 			wantError: true,
 		},
-		// Note: Valid addresses require actual I2P keys or lookups
-		// The i2pkeys.Lookup function validates format and may do DNS lookups
+		{
+			name:      "base32 too short",
+			addr:      "ukeu3k5oycgaauneqgtnvselmt4yemvo.b32.i2p",
+			wantError: true,
+		},
+		{
+			name:      "clearnet name",
+			addr:      "example.com",
+			wantError: true,
+		},
+		{
+			name: "name",
+			addr: "irc.postman.i2p",
+		},
+		{
+			name: "base32",
+			addr: "ukeu3k5oycgaauneqgtnvselmt4yemvoilkln7jpvamvfx7dnkdq.b32.i2p",
+		},
+		{
+			name: "base32 of an encrypted LeaseSet",
+			addr: strings.Repeat("a", 56) + ".b32.i2p",
+		},
+		{
+			name: "base64 destination",
+			addr: strings.Repeat("A", 516),
+		},
 	}
 
 	for _, tt := range tests {

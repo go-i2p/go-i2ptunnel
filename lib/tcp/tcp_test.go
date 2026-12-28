@@ -34,6 +34,9 @@ func RandomUDPPort() int {
 }
 
 func TestTCPTunnel(t *testing.T) {
+	if testing.Short() {
+		t.Skip("Skipping integration test: needs a router with tunnels")
+	}
 	t.Log("Starting TCP tunnel test")
 
 	sport := RandomTCPPort()

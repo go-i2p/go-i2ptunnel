@@ -331,7 +331,7 @@ func TestStart_ConsecutiveErrorCounterResetsOnSuccess(t *testing.T) {
 		Type:      "tcpclient",
 		Interface: "127.0.0.1",
 		Port:      0,
-		Target:    testTarget,
+		// No target, as there is no Garlic to dial it with.
 	}
 	c := &TCPClient{
 		TunnelBase: i2ptunnel.TunnelBase{

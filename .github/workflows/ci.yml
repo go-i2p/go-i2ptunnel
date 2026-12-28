@@ -24,20 +24,29 @@ jobs:
         run: go build ./...
 
       - name: Test
-        run: go test -race -short ./...
+        run: |
+          go build -o "$RUNNER_TEMP/testsam" ./internal/testsam
+          "$RUNNER_TEMP/testsam" &
+          timeout 30 sh -c 'until nc -z 127.0.0.1 7656; do sleep 0.1; done'
+          go test -race -short ./...
 
   lint:
     name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
 
+      # Version 2 is needed for the Go version of this project. It has never
+      # run here, so only issues that are not on
+      # trunk count for now.
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v8
         with:
           version: latest
-          args: --config .golangci.yml
+          args: --config .golangci.yml --new-from-merge-base origin/trunk
