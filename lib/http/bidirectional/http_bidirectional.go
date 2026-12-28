@@ -73,6 +73,8 @@ type HTTPBidirectional struct {
 	// Outproxy routes clearnet (non-.i2p) HTTP requests through an I2P exit node.
 	// Nil or inactive means clearnet requests are rejected with an error.
 	Outproxy *httpclient.Outproxy
+	// Helpers holds the addresses from address helper links
+	Helpers httpclient.AddressHelpers
 	// Context for graceful shutdown
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -136,6 +138,7 @@ func (h *HTTPBidirectional) startHTTPProxy() (chan error, error) {
 	proxy := goproxy.NewProxyHttpServer()
 	h.proxyServer = proxy
 	proxy.Tr.DialContext = h.DialContext
+	httpclient.DecompressResponses(proxy)
 	proxy.Tr.Proxy = func(req *http.Request) (*url.URL, error) {
 		return h.Outproxy.ProxyFor(req.URL.Host)
 	}
@@ -146,6 +149,7 @@ func (h *HTTPBidirectional) startHTTPProxy() (chan error, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to listen on %s: %w", proxyAddr, err)
 	}
+	h.Helpers.FilterProxy(proxy)
 	httpclient.FilterProxy(proxy, h.ClientConfig)
 	h.httpServer = &http.Server{Handler: proxy}
 	proxyErrCh := make(chan error, 1)

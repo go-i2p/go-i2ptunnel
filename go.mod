@@ -30,11 +30,11 @@ require (
 	github.com/cretz/bine v0.2.0 // indirect
 	github.com/dchest/siphash v1.2.3 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-i2p/common v0.1.70002-0.20261119215643-04ce16da67a0 // indirect
+	github.com/go-i2p/common v0.1.70002-0.20261228061122-011121490e38 // indirect
 	github.com/go-i2p/crypto v0.1.70002-0.20261118201949-96ca77ddd35f // indirect
 	github.com/go-i2p/elgamal v0.1.70001 // indirect
 	github.com/go-i2p/go-datagrams v0.1.70002-0.20261201012752-5983b36ab557 // indirect
-	github.com/go-i2p/go-i2cp v0.1.70002-0.20261119225148-663cb449c60a // indirect
+	github.com/go-i2p/go-i2cp v0.1.70002-0.20261226185610-03659634144c // indirect
 	github.com/go-i2p/go-i2p v0.1.70002-0.20261226211843-67b2913acd1e // indirect
 	github.com/go-i2p/go-nat-listener v0.1.70002-0.20261015233531-1e3cbd432928 // indirect
 	github.com/go-i2p/go-noise v0.1.70002-0.20261226113558-97cbd3191edc // indirect
@@ -88,11 +88,23 @@ require (
 
 //replace github.com/go-i2p/go-limit => ../go-limit
 
-//replace github.com/go-i2p/sam3 => ../sam3
-
 //replace github.com/go-i2p/logger => ../logger
 
 //replace github.com/go-i2p/i2pkeys => ../i2pkeys
+
+//replace github.com/go-i2p/go-unzip => ../go-unzip
+
+//replace github.com/go-i2p/go-streaming => ../go-streaming
+
+//replace github.com/go-i2p/go-datagrams => ../go-datagrams
+
+//replace github.com/go-i2p/go-nat-listener => ../go-nat-listener
+
+//replace github.com/go-i2p/go-noise => ../go-noise
+
+//replace github.com/go-i2p/go-sam-bridge => ../go-sam-bridge
+
+//replace github.com/go-i2p/go-i2p => ../go-i2p
 
 retract (
 	v0.1.59999

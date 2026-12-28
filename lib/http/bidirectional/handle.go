@@ -45,11 +45,14 @@ func (h *HTTPBidirectional) connectDial(network, addr string) (net.Conn, error) 
 	return h.Dial(network, addr)
 }
 
-// resolveJump attempts to resolve a human-readable .i2p hostname using the
-// configured jump service. Base32 addresses (*.b32.i2p) are returned unchanged
+// resolveJump attempts to resolve a human-readable .i2p hostname using an
+// address helper or the configured jump service. Base32 addresses (*.b32.i2p) are returned unchanged
 // since SAM resolves them directly. Returns the original addr on any error so
 // the caller can still attempt a dial.
 func (h *HTTPBidirectional) resolveJump(addr string) string {
+	if resolved := h.Helpers.Resolve(addr); resolved != addr {
+		return resolved
+	}
 	if h.Jump == nil {
 		return addr
 	}
