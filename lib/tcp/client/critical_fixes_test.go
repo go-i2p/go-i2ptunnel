@@ -17,16 +17,16 @@ import (
 // Fix 1: Target() nil-pointer panic guard
 // ---------------------------------------------------------------------------
 
-// TestTarget_NilAddr ensures Target() returns "" when I2PAddr is nil instead of panicking.
+// TestTarget_NoTarget ensures Target() returns "" when there is no target instead of panicking.
 // Before the fix, calling Target() on a zero-value TCPClient (e.g. in test harnesses or
 // when NewTCPClient fails mid-way) would nil-dereference inside handleConnection goroutines
 // and bring down the whole process — unrecoverable because goroutine panics cannot be caught
 // by the caller.
-func TestTarget_NilAddr(t *testing.T) {
-	c := &TCPClient{} // I2PAddr is nil
+func TestTarget_NoTarget(t *testing.T) {
+	c := &TCPClient{}
 	got := c.Target()
 	if got != "" {
-		t.Errorf("Target() with nil I2PAddr = %q, want \"\"", got)
+		t.Errorf("Target() without a target = %q, want \"\"", got)
 	}
 }
 
@@ -54,7 +54,7 @@ func TestTarget_NonNilAddr(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 // TestHandleConnection_RecordsTargetMissingError verifies that if Target() returns ""
-// (nil I2PAddr), handleConnection records an error rather than silently no-oping or
+// handleConnection records an error rather than silently no-oping or
 // panicking.  This is the only unit-testable slice of the fix because stream.Forward
 // itself requires a live I2P session.
 func TestHandleConnection_RecordsNoTargetError(t *testing.T) {
@@ -63,7 +63,7 @@ func TestHandleConnection_RecordsNoTargetError(t *testing.T) {
 			I2PTunnelStatus: i2ptunnel.I2PTunnelStatusRunning,
 		},
 		done: make(chan struct{}),
-		// I2PAddr intentionally nil → Target() returns ""
+		// No target → Target() returns ""
 	}
 
 	// Use a self-connected local pipe so handleConnection has a valid net.Conn.

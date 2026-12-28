@@ -36,7 +36,6 @@ import (
 	"github.com/go-i2p/go-i2ptunnel/lib/metrics"
 	udpconst "github.com/go-i2p/go-i2ptunnel/lib/udp/const"
 	"github.com/go-i2p/go-sam-go/datagram"
-	"github.com/go-i2p/i2pkeys"
 	"github.com/go-i2p/onramp"
 )
 
@@ -49,8 +48,6 @@ type UDPClient struct {
 	*onramp.Garlic
 	// TunnelBase provides Name, ID, Type, Status, Error, SetTunnelMetrics, SetStatus, RecordError, and the common Options/SetOptions keys.
 	i2ptunnel.TunnelBase
-	// The remote I2P destination target
-	*i2pkeys.I2PAddr
 	// Channel for shutdown signaling
 	done chan struct{}
 	// Ensures Stop() is only executed once to prevent double-close panic
@@ -179,7 +176,7 @@ func (u *UDPClient) Stop() error {
 
 // Get the tunnel's I2P target. Nil in the case of one-to-many clients like SOCKS5 and HTTP
 func (u *UDPClient) Target() string {
-	return u.I2PAddr.Base32()
+	return i2ptunnel.TargetName(u.TunnelConfig.Target)
 }
 
 // Options returns the tunnel's configuration as a string map.
@@ -188,9 +185,7 @@ func (u *UDPClient) Target() string {
 // UDP tunnels operate on net.PacketConn (datagrams), not net.Listener.
 func (u *UDPClient) Options() map[string]string {
 	options := u.TunnelBase.Options()
-	if u.I2PAddr != nil {
-		options["target"] = u.I2PAddr.Base32()
-	}
+	options["target"] = u.Target()
 	return options
 }
 
@@ -205,11 +200,7 @@ func (u *UDPClient) SetOptions(opts map[string]string) error {
 		if err := validate.I2PAddress(target); err != nil {
 			return err
 		}
-		addr, err := i2pkeys.Lookup(target)
-		if err != nil {
-			return fmt.Errorf("invalid target address: %w", err)
-		}
-		u.I2PAddr = addr
+		u.TunnelConfig.Target = target
 	}
 	return nil
 }
@@ -227,11 +218,9 @@ func (u *UDPClient) LoadConfig(path string) error {
 	if newConfig.Type != "udpclient" {
 		return fmt.Errorf("config file contains %s tunnel, expected udpclient", newConfig.Type)
 	}
-	addr, err := i2pkeys.Lookup(newConfig.Target)
-	if err != nil {
+	if err := validate.I2PAddress(newConfig.Target); err != nil {
 		return fmt.Errorf("invalid target address in config: %w", err)
 	}
 	u.TunnelConfig = *newConfig
-	u.I2PAddr = addr
 	return nil
 }

@@ -28,7 +28,6 @@ import (
 	"github.com/go-i2p/go-i2ptunnel/lib/core/validate"
 	"github.com/go-i2p/go-i2ptunnel/lib/metrics"
 	limitedlistener "github.com/go-i2p/go-limit"
-	"github.com/go-i2p/i2pkeys"
 	"github.com/go-i2p/onramp"
 )
 
@@ -42,8 +41,6 @@ type IRCClient struct {
 	*onramp.Garlic
 	// TunnelBase provides Name, ID, Type, Status, Error, SetTunnelMetrics, SetStatus, RecordError, and the common Options/SetOptions keys.
 	i2ptunnel.TunnelBase
-	// The remote I2P destination target
-	*i2pkeys.I2PAddr
 	// The IRC filtering configuration
 	ircinspector.Config
 	// Channel for shutdown signaling
@@ -159,15 +156,13 @@ func (i *IRCClient) Stop() error {
 
 // Get the tunnel's I2P target. Nil in the case of one-to-many clients like SOCKS5 and HTTP
 func (i *IRCClient) Target() string {
-	return i.I2PAddr.Base32()
+	return i2ptunnel.TargetName(i.TunnelConfig.Target)
 }
 
 // Get the tunnel's options
 func (i *IRCClient) Options() map[string]string {
 	options := i.TunnelBase.Options()
-	if i.I2PAddr != nil {
-		options["target"] = i.I2PAddr.Base32()
-	}
+	options["target"] = i.Target()
 	return options
 }
 
@@ -180,11 +175,7 @@ func (i *IRCClient) SetOptions(opts map[string]string) error {
 		if err := validate.I2PAddress(target); err != nil {
 			return err
 		}
-		addr, err := i2pkeys.Lookup(target)
-		if err != nil {
-			return fmt.Errorf("invalid target address: %w", err)
-		}
-		i.I2PAddr = addr
+		i.TunnelConfig.Target = target
 	}
 	return nil
 }
@@ -202,11 +193,9 @@ func (i *IRCClient) LoadConfig(path string) error {
 	if newConfig.Type != "ircclient" {
 		return fmt.Errorf("config file contains %s tunnel, expected ircclient", newConfig.Type)
 	}
-	addr, err := i2pkeys.Lookup(newConfig.Target)
-	if err != nil {
+	if err := validate.I2PAddress(newConfig.Target); err != nil {
 		return fmt.Errorf("invalid target address in config: %w", err)
 	}
 	i.TunnelConfig = *newConfig
-	i.I2PAddr = addr
 	return nil
 }

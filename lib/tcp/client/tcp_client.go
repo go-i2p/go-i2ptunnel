@@ -36,7 +36,6 @@ import (
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 	"github.com/go-i2p/go-i2ptunnel/lib/core/validate"
 	"github.com/go-i2p/go-i2ptunnel/lib/metrics"
-	"github.com/go-i2p/i2pkeys"
 	"github.com/go-i2p/onramp"
 )
 
@@ -51,8 +50,6 @@ type TCPClient struct {
 	// TunnelBase provides Name, ID, Type, Status, Error, SetTunnelMetrics,
 	// SetStatus, RecordError, and the common Options/SetOptions keys.
 	i2ptunnel.TunnelBase
-	// The remote I2P destination target
-	*i2pkeys.I2PAddr
 	// Channel for shutdown signaling
 	done chan struct{}
 	// Ensures Stop() is only executed once to prevent double-close panic
@@ -89,10 +86,7 @@ const defaultDialTimeout = 30 * time.Second
 // Get the tunnel's I2P address
 func (t *TCPClient) Address() string {
 	// Return the target I2P address for client tunnels
-	if t.I2PAddr != nil {
-		return t.I2PAddr.Base32()
-	}
-	return ""
+	return t.Target()
 }
 
 // ErrorHistory returns a snapshot of all recorded errors, delegating to ErrorTracker.
@@ -266,18 +260,13 @@ func (t *TCPClient) Stop() error {
 // Returns empty string when no target address has been set, matching the nil-safe
 // behaviour of Address() and avoiding a panic in handleConnection goroutines.
 func (t *TCPClient) Target() string {
-	if t.I2PAddr == nil {
-		return ""
-	}
-	return t.I2PAddr.Base32()
+	return i2ptunnel.TargetName(t.TunnelConfig.Target)
 }
 
 // Get the tunnel's options
 func (t *TCPClient) Options() map[string]string {
 	options := i2ptunnel.BuildCommonOptions(t.TunnelConfig)
-	if t.I2PAddr != nil {
-		options["target"] = t.I2PAddr.Base32()
-	}
+	options["target"] = t.Target()
 	t.lifeMu.Lock()
 	options["maxconns"] = strconv.Itoa(cap(t.connSem)) // 0 means unlimited
 	options["dialtimeout"] = t.dialTimeout.String()
@@ -289,15 +278,15 @@ func (t *TCPClient) Options() map[string]string {
 //
 // tcpClientOpts holds the validated (but not yet applied) option values from SetOptions Phase 1.
 type tcpClientOpts struct {
-	newName                             string
-	newIface                            string
-	newPort                             int
-	newAddr                             *i2pkeys.I2PAddr
-	i2cpOpts                            map[string]interface{}
-	newMaxConns                         int
-	newDialTimeout                      time.Duration
-	setName, setIface, setPort, setAddr bool
-	setMaxConns, setDialTimeout         bool
+	newName                               string
+	newIface                              string
+	newPort                               int
+	newTarget                             string
+	i2cpOpts                              map[string]interface{}
+	newMaxConns                           int
+	newDialTimeout                        time.Duration
+	setName, setIface, setPort, setTarget bool
+	setMaxConns, setDialTimeout           bool
 }
 
 // validateTCPClientOptions performs Phase 1 of SetOptions: validate all values
@@ -354,16 +343,12 @@ func validatePortOpt(opts map[string]string, o *tcpClientOpts) error {
 	return nil
 }
 
-// validateTarget validates an I2P target address and resolves it to a destination.
+// validateTarget validates an I2P target address.
 func validateTarget(v string, o *tcpClientOpts) error {
 	if err := validate.I2PAddress(v); err != nil {
 		return err
 	}
-	addr, err := i2pkeys.Lookup(v)
-	if err != nil {
-		return fmt.Errorf("invalid target address: %w", err)
-	}
-	o.newAddr, o.setAddr = addr, true
+	o.newTarget, o.setTarget = v, true
 	return nil
 }
 
@@ -389,9 +374,8 @@ func validateTCPSpecificFields(opts map[string]string, o *tcpClientOpts) error {
 	return nil
 }
 
-// Design: All values are validated first without holding any lock, since i2pkeys.Lookup
-// may perform network I/O. Only after all validation passes are the writes applied under
-// lifeMu to prevent a data race with Start() reading Interface/Port to bind the listener.
+// Design: All values are validated first. Only after all validation passes are the
+// writes applied under lifeMu to prevent a data race with Start() reading Interface/Port to bind the listener.
 func (t *TCPClient) SetOptions(opts map[string]string) error {
 	o, err := validateTCPClientOptions(opts)
 	if err != nil {
@@ -420,8 +404,8 @@ func (t *TCPClient) applyTCPConfigFields(o *tcpClientOpts) {
 	if o.setPort {
 		t.TunnelConfig.Port = o.newPort
 	}
-	if o.setAddr {
-		t.I2PAddr = o.newAddr
+	if o.setTarget {
+		t.TunnelConfig.Target = o.newTarget
 	}
 	t.mergeI2CPOpts(o.i2cpOpts)
 }
@@ -455,13 +439,13 @@ func (t *TCPClient) applyTCPConnOpts(o *tcpClientOpts) {
 
 // LoadConfig loads tunnel configuration from a file and updates the tunnel settings.
 // The tunnel must be stopped before calling LoadConfig to prevent inconsistent state.
-// All I/O (file reads, address lookups) occurs before acquiring lifeMu to avoid
+// File reads occur before acquiring lifeMu to avoid
 // priority inversions. The status check and struct update are applied under lifeMu.
 func (t *TCPClient) LoadConfig(path string) error {
 	if err := i2ptunnel.CheckTunnelStopped(t.Status()); err != nil {
 		return err
 	}
-	newConfig, addr, err := loadTCPClientConfig(path)
+	newConfig, err := loadTCPClientConfig(path)
 	if err != nil {
 		return err
 	}
@@ -474,22 +458,20 @@ func (t *TCPClient) LoadConfig(path string) error {
 		newConfig.I2CP = t.TunnelConfig.I2CP
 	}
 	t.TunnelConfig = *newConfig
-	t.I2PAddr = addr
 	return nil
 }
 
 // loadTCPClientConfig parses and validates the config file outside any lock.
-func loadTCPClientConfig(path string) (*i2pconv.TunnelConfig, *i2pkeys.I2PAddr, error) {
+func loadTCPClientConfig(path string) (*i2pconv.TunnelConfig, error) {
 	newConfig, err := i2ptunnel.ParseConfigFile(path)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if newConfig.Type != "tcpclient" {
-		return nil, nil, fmt.Errorf("config file contains %s tunnel, expected tcpclient", newConfig.Type)
+		return nil, fmt.Errorf("config file contains %s tunnel, expected tcpclient", newConfig.Type)
 	}
-	addr, err := i2pkeys.Lookup(newConfig.Target)
-	if err != nil {
-		return nil, nil, fmt.Errorf("invalid target address in config: %w", err)
+	if err := validate.I2PAddress(newConfig.Target); err != nil {
+		return nil, fmt.Errorf("invalid target address in config: %w", err)
 	}
-	return newConfig, addr, nil
+	return newConfig, nil
 }

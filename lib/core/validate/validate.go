@@ -5,6 +5,7 @@ package validate
 import (
 	"fmt"
 	"net"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -66,10 +67,11 @@ func PortString(portStr string) (int, error) {
 }
 
 // I2PAddress validates an I2P destination address format.
-// Accepts base32.i2p, base64, or full I2P addresses.
+// Accepts .i2p names, base32 .b32.i2p addresses and base64 destinations.
 //
 // Why: Invalid addresses cause runtime connection failures. Fail fast at config time.
-// Design: Uses i2pkeys.Lookup which handles multiple formats and performs validation.
+// Design: Only checks the format. A lookup needs a router with tunnels, and fails
+// for a site that is offline at the moment.
 func I2PAddress(addr string) error {
 	if addr == "" {
 		return &ValidationError{
@@ -80,10 +82,7 @@ func I2PAddress(addr string) error {
 		}
 	}
 
-	// Use i2pkeys library to validate address format
-	// This handles base32, base64, and full destination formats
-	_, err := i2pkeys.Lookup(addr)
-	if err != nil {
+	if !isI2PName(addr) && !isDestination(addr) {
 		return &ValidationError{
 			Field:   "target",
 			Value:   addr,
@@ -92,6 +91,26 @@ func I2PAddress(addr string) error {
 		}
 	}
 	return nil
+}
+
+// i2pName matches host names, and b32Name the part before .b32.i2p: a hash of 52
+// characters, or 56 and more for encrypted LeaseSets.
+var (
+	i2pName = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+i2p$`)
+	b32Name = regexp.MustCompile(`^([a-z2-7]{52}|[a-z2-7]{56,})$`)
+)
+
+func isI2PName(addr string) bool {
+	addr = strings.ToLower(addr)
+	if hash, ok := strings.CutSuffix(addr, ".b32.i2p"); ok {
+		return b32Name.MatchString(hash)
+	}
+	return i2pName.MatchString(addr)
+}
+
+func isDestination(addr string) bool {
+	_, err := i2pkeys.NewI2PAddrFromString(addr)
+	return err == nil
 }
 
 // NetworkAddress validates a network address in host:port format.
