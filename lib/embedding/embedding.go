@@ -163,6 +163,8 @@ func (t *Tunnel) Run() error {
 	errCh := make(chan error, 1)
 	go func() { errCh <- t.tunnel.Start() }()
 
+	// onramp handles these signals too, and would end the program on a SIGHUP.
+	signal.Reset(syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(sigCh)
