@@ -76,35 +76,35 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 )
 
-replace github.com/go-i2p/go-i2ptunnel-config => ../go-i2ptunnel-config
+//replace github.com/go-i2p/go-i2ptunnel-config => ../go-i2ptunnel-config
 
-replace github.com/go-i2p/onramp => ../onramp
+//replace github.com/go-i2p/onramp => ../onramp
 
-replace github.com/go-i2p/go-sam-go => ../go-sam-go
+//replace github.com/go-i2p/go-sam-go => ../go-sam-go
 
-replace github.com/go-i2p/go-connfilter => ../go-connfilter
+//replace github.com/go-i2p/go-connfilter => ../go-connfilter
 
-replace github.com/go-i2p/go-forward => ../go-forward
+//replace github.com/go-i2p/go-forward => ../go-forward
 
-replace github.com/go-i2p/go-limit => ../go-limit
+//replace github.com/go-i2p/go-limit => ../go-limit
 
-replace github.com/go-i2p/logger => ../logger
+//replace github.com/go-i2p/logger => ../logger
 
-replace github.com/go-i2p/i2pkeys => ../i2pkeys
+//replace github.com/go-i2p/i2pkeys => ../i2pkeys
 
-replace github.com/go-i2p/go-unzip => ../go-unzip
+//replace github.com/go-i2p/go-unzip => ../go-unzip
 
-replace github.com/go-i2p/go-streaming => ../go-streaming
+//replace github.com/go-i2p/go-streaming => ../go-streaming
 
-replace github.com/go-i2p/go-datagrams => ../go-datagrams
+//replace github.com/go-i2p/go-datagrams => ../go-datagrams
 
-replace github.com/go-i2p/go-nat-listener => ../go-nat-listener
+//replace github.com/go-i2p/go-nat-listener => ../go-nat-listener
 
-replace github.com/go-i2p/go-noise => ../go-noise
+//replace github.com/go-i2p/go-noise => ../go-noise
 
-replace github.com/go-i2p/go-sam-bridge => ../go-sam-bridge
+//replace github.com/go-i2p/go-sam-bridge => ../go-sam-bridge
 
-replace github.com/go-i2p/go-i2p => ../go-i2p
+//replace github.com/go-i2p/go-i2p => ../go-i2p
 
 retract (
 	v0.1.59999
