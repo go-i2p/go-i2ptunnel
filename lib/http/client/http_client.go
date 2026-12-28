@@ -74,6 +74,8 @@ type HTTPClient struct {
 	Jump *JumpService
 	// Outproxy for routing clearnet HTTP requests through I2P
 	Outproxy *Outproxy
+	// Helpers holds the addresses from address helper links
+	Helpers AddressHelpers
 	// Context for cleanup
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -151,6 +153,7 @@ func (h *HTTPClient) Start() error {
 	// Route HTTPS CONNECT requests through outproxy for clearnet addresses.
 	// Without this, only plain HTTP requests would be outproxied.
 	h.ProxyHttpServer.ConnectDial = h.connectDial
+	h.Helpers.FilterProxy(proxy)
 	FilterProxy(proxy, h.Config)
 	// set up local listener
 	listener, err := net.Listen("tcp", net.JoinHostPort(h.Interface, strconv.Itoa(h.Port)))

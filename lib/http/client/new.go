@@ -98,10 +98,13 @@ func DialI2P(ctx context.Context, garlic interface {
 	return garlic.DialContext(ctx, network, resolved)
 }
 
-// resolveJump attempts to resolve a human-readable .i2p hostname using
-// the configured jump service. If the jump service is disabled or the
-// hostname doesn't need resolution, the original address is returned.
+// resolveJump attempts to resolve a human-readable .i2p hostname using an
+// address helper or the configured jump service. If the jump service is disabled
+// or the hostname doesn't need resolution, the original address is returned.
 func (h *HTTPClient) resolveJump(addr string) string {
+	if resolved := h.Helpers.Resolve(addr); resolved != addr {
+		return resolved
+	}
 	h.fieldsMu.RLock()
 	jump := h.Jump
 	h.fieldsMu.RUnlock()
