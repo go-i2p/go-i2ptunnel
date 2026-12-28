@@ -85,7 +85,8 @@ func (h *HTTPClient) Dial(network, addr string) (c net.Conn, err error) {
 // resolve, for a name that the router doesn't know.
 func DialI2P(ctx context.Context, garlic interface {
 	DialContext(ctx context.Context, network, addr string) (net.Conn, error)
-}, resolve func(addr string) string, network, addr string) (net.Conn, error) {
+}, resolve func(addr string) string, network, addr string,
+) (net.Conn, error) {
 	conn, err := garlic.DialContext(ctx, network, addr)
 	if err == nil || !strings.Contains(err.Error(), "Unable to resolve") {
 		return conn, err
