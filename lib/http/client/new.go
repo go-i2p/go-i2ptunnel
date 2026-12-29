@@ -12,6 +12,10 @@ import (
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 )
 
+// nameCheckInterval is how often the router is asked again for a name that the
+// jump service is looking up.
+const nameCheckInterval = 2 * time.Second
+
 // NewHTTPClient creates a new HTTP Client tunnel with the given configuration
 func NewHTTPClient(config i2pconv.TunnelConfig, samAddr string) (*HTTPClient, error) {
 	garlic, err := i2ptunnel.NewGarlicFromConfig(config, samAddr)
@@ -88,14 +92,32 @@ func DialI2P(ctx context.Context, garlic interface {
 }, resolve func(addr string) string, network, addr string,
 ) (net.Conn, error) {
 	conn, err := garlic.DialContext(ctx, network, addr)
-	if err == nil || !strings.Contains(err.Error(), "Unable to resolve") {
+	if !isUnresolved(err) {
 		return conn, err
 	}
-	resolved := resolve(addr)
-	if resolved == addr {
-		return nil, err
+	resolved := make(chan string, 1)
+	go func() { resolved <- resolve(addr) }()
+	again := time.NewTicker(nameCheckInterval)
+	defer again.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case dest := <-resolved:
+			return garlic.DialContext(ctx, network, dest)
+		case <-again.C:
+			// The router may have got the name with an address book meanwhile.
+			if conn, err := garlic.DialContext(ctx, network, addr); !isUnresolved(err) {
+				return conn, err
+			}
+		}
 	}
-	return garlic.DialContext(ctx, network, resolved)
+}
+
+// isUnresolved reports whether a dial failed because the router doesn't know
+// the name.
+func isUnresolved(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "Unable to resolve")
 }
 
 // resolveJump attempts to resolve a human-readable .i2p hostname using an

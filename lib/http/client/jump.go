@@ -19,7 +19,8 @@ its address book first, the jump service is asked for names it doesn't know.
                     |
                    No
                     |
-         Query jump service: http://stats.i2p/cgi-bin/jump.cgi?a=forum.i2p
+         Query jump services: http://reg.i2p/jump/forum.i2p, then
+         http://stats.i2p/cgi-bin/jump.cgi?a=forum.i2p
                     |
          Parse base64 destination from response
                     |
@@ -29,11 +30,14 @@ its address book first, the jump service is asked for names it doesn't know.
 ```
 
 This mirrors the Java I2P HTTP client tunnel's jump service behavior.
-The jump service URL is configurable. Default: http://stats.i2p/cgi-bin/jump.cgi
+The jump service URLs are configurable, separated by commas. The next one is
+asked if the ones before it don't know the name or don't answer in time.
 **/
 
 import (
 	"bufio"
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -43,23 +47,38 @@ import (
 	"time"
 
 	"github.com/go-i2p/i2pkeys"
+	"golang.org/x/sync/singleflight"
 )
 
-// DefaultJumpServiceURL is the standard I2P jump service endpoint.
-// stats.i2p is a well-known and reliable I2P service that provides
-// hostname-to-destination resolution.
-const DefaultJumpServiceURL = "http://stats.i2p/cgi-bin/jump.cgi"
+// DefaultJumpServiceURL is the jump services that are asked, in this order.
+const DefaultJumpServiceURL = "http://reg.i2p/jump/,http://stats.i2p/cgi-bin/jump.cgi"
 
 // defaultCacheTTL is how long resolved addresses stay cached before
 // requiring a fresh lookup. 1 hour balances freshness with performance.
 const defaultCacheTTL = 1 * time.Hour
+
+// nextJumpServiceDelay is how long a jump service may take before the next one
+// is asked too.
+const nextJumpServiceDelay = 5 * time.Second
+
+// jumpTimeout is how long a lookup may take in all. Right after a start,
+// connections and address books can take most of a minute.
+const jumpTimeout = 60 * time.Second
+
+// unknownTTL is how long a jump service isn't asked again for a name that it had
+// no address for. stats.i2p blocks clients that repeat such requests.
+const unknownTTL = 1 * time.Minute
+
+// errNoDestination is returned if a jump service answered without an address.
+var errNoDestination = errors.New("jump service has no address")
 
 // maxCacheEntries prevents unbounded memory growth from cached lookups.
 const maxCacheEntries = 1000
 
 // jumpCacheEntry stores a resolved address with its expiration time.
 type jumpCacheEntry struct {
-	// destination is the resolved base64 or base32 I2P destination.
+	// destination is the resolved base64 or base32 I2P destination, or "" in
+	// the entries of names that a jump service has no address for.
 	destination string
 	// expiresAt is when this cache entry should be considered stale.
 	expiresAt time.Time
@@ -71,7 +90,7 @@ type jumpCacheEntry struct {
 //
 // Thread-safe: all methods are safe for concurrent use.
 type JumpService struct {
-	// url is the jump service endpoint (e.g., "http://stats.i2p/cgi-bin/jump.cgi").
+	// url is the jump service endpoints, separated by commas.
 	url string
 	// client performs HTTP requests to the jump service.
 	// This is the I2P-routed HTTP client, NOT a clearnet client.
@@ -82,11 +101,16 @@ type JumpService struct {
 	mu sync.RWMutex
 	// cache maps hostnames to their resolved destinations.
 	cache map[string]jumpCacheEntry
+	// lookups makes requests for the same name share one lookup.
+	lookups singleflight.Group
 }
 
 // NewJumpService creates a jump service client with the given HTTP client
 // and endpoint URL. The HTTP client should be configured to route through
 // I2P (via the SAM bridge), since the jump service itself lives on I2P.
+//
+// A URL that ends with "/" or "=" is followed by the hostname, others get it
+// in the parameter "a". Several URLs are separated by commas.
 //
 // If url is empty, DefaultJumpServiceURL is used.
 // If client is nil, http.DefaultClient is used (typically wrong for I2P;
@@ -157,20 +181,77 @@ func (j *JumpService) Lookup(hostname string) (string, error) {
 	hostname = stripPort(hostname)
 	hostname = strings.ToLower(hostname)
 
-	// Check cache first (fast path)
-	if dest, ok := j.getCached(hostname); ok {
+	dest, err, _ := j.lookups.Do(hostname, func() (any, error) {
+		// Check cache first (fast path)
+		if dest, ok := j.getCached(hostname); ok {
+			return dest, nil
+		}
+
+		// Query jump services (slow path)
+		dest, err := j.queryAll(hostname)
+		if err != nil {
+			return "", fmt.Errorf("jump service lookup failed for %s: %w", hostname, err)
+		}
+
+		// Cache the result
+		j.putCache(hostname, dest)
 		return dest, nil
-	}
+	})
+	return dest.(string), err
+}
 
-	// Query jump service (slow path)
-	dest, err := j.query(hostname)
-	if err != nil {
-		return "", fmt.Errorf("jump service lookup failed for %s: %w", hostname, err)
-	}
+// queryAll asks the jump services in order and returns the first address.
+func (j *JumpService) queryAll(hostname string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), jumpTimeout)
+	defer cancel()
 
-	// Cache the result
-	j.putCache(hostname, dest)
-	return dest, nil
+	type answer struct {
+		dest string
+		err  error
+	}
+	services := strings.Split(j.url, ",")
+	answers := make(chan answer, len(services))
+	var errs []error
+	for asked := 0; len(errs) < len(services); {
+		var next <-chan time.Time
+		if asked < len(services) {
+			service := strings.TrimSpace(services[asked])
+			go func() {
+				dest, err := j.queryOnce(ctx, service, hostname)
+				answers <- answer{dest, err}
+			}()
+			asked++
+		}
+		if asked < len(services) {
+			next = time.After(nextJumpServiceDelay)
+		}
+		select {
+		case a := <-answers:
+			if a.err == nil {
+				return a.dest, nil
+			}
+			errs = append(errs, a.err)
+		case <-next:
+		}
+	}
+	return "", errors.Join(errs...)
+}
+
+// queryOnce asks a jump service, unless it had no address a short time ago.
+func (j *JumpService) queryOnce(ctx context.Context, service, hostname string) (string, error) {
+	key := service + " " + hostname
+	if _, ok := j.getCached(key); ok {
+		return "", errNoDestination
+	}
+	dest, err := j.query(ctx, service, hostname)
+	for errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		// The connection timed out, a new one often works.
+		dest, err = j.query(ctx, service, hostname)
+	}
+	if errors.Is(err, errNoDestination) {
+		j.putCache(key, "")
+	}
+	return dest, err
 }
 
 // ClearCache removes all cached entries.
@@ -229,15 +310,20 @@ func (j *JumpService) putCache(hostname, destination string) {
 		j.cache = make(map[string]jumpCacheEntry)
 	}
 
+	ttl := j.cacheTTL
+	if destination == "" {
+		ttl = min(ttl, unknownTTL)
+	}
 	j.cache[hostname] = jumpCacheEntry{
 		destination: destination,
-		expiresAt:   time.Now().Add(j.cacheTTL),
+		expiresAt:   time.Now().Add(ttl),
 	}
 }
 
 // maxResponseBody limits how much data we read from the jump service
-// to prevent abuse or accidental large responses.
-const maxResponseBody = 4096
+// to prevent abuse or accidental large responses. The page of reg.i2p has the
+// address after 15 KB.
+const maxResponseBody = 64 << 10
 
 // query sends an HTTP GET to the jump service and parses the response.
 //
@@ -247,13 +333,16 @@ const maxResponseBody = 4096
 //   - An error page if the hostname is unknown
 //
 // This implementation handles all three cases.
-func (j *JumpService) query(hostname string) (string, error) {
-	reqURL := j.url + "?a=" + hostname
+func (j *JumpService) query(ctx context.Context, service, hostname string) (string, error) {
+	reqURL := service + "?a=" + hostname
+	if strings.HasSuffix(service, "/") || strings.HasSuffix(service, "=") {
+		reqURL = service + hostname
+	}
 
 	// Build request manually to avoid following redirects automatically.
 	// Jump services often respond with a 302 redirect to the resolved
 	// address, which we want to capture rather than follow.
-	req, err := http.NewRequest(http.MethodGet, reqURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to create request: %w", err)
 	}
@@ -291,7 +380,7 @@ func parseJumpResponse(resp *http.Response, hostname string) (string, error) {
 	case http.StatusOK:
 		return parseJumpBody(resp, hostname)
 	default:
-		return "", fmt.Errorf("jump service returned status %d for %s", resp.StatusCode, hostname)
+		return "", fmt.Errorf("%w: status %d for %s", errNoDestination, resp.StatusCode, hostname)
 	}
 }
 
@@ -329,7 +418,7 @@ func parseJumpBody(resp *http.Response, hostname string) (string, error) {
 		}
 	}
 	if dest == "" {
-		return "", fmt.Errorf("jump service returned no destination for %s", hostname)
+		return "", fmt.Errorf("%w for %s", errNoDestination, hostname)
 	}
 	if strings.HasSuffix(dest, ".b32.i2p") {
 		return dest, nil

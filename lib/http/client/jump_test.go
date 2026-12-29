@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
@@ -322,6 +324,111 @@ Redirecting you to <a href="%s">forum.i2p</a></body></html>`, link, link)
 		}
 	})
 }
+
+// TestJumpServiceFallback tests lookups with several jump services.
+// Why: A name must be found even if the first service doesn't know it, and a
+// service that has no address must not be asked over and over.
+func TestJumpServiceFallback(t *testing.T) {
+	dest := strings.Repeat("A", 512) + "BQAEAAcAAA=="
+	var asked []string
+	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.String())
+		switch r.URL.String() {
+		case "/jump/first.i2p", "/cgi?a=second.i2p":
+			fmt.Fprint(w, strings.Repeat("<!-- the page of reg.i2p is long -->\n", 500))
+			fmt.Fprintf(w, `<a href="http://some.i2p/?i2paddresshelper=%s">`, dest)
+		case "/jump/second.i2p":
+			fmt.Fprint(w, "No such host is found")
+		default:
+			http.Error(w, "unknown", http.StatusNotFound)
+		}
+	}))
+	defer mockServer.Close()
+	js := NewJumpService(mockServer.Client(), mockServer.URL+"/jump/, "+mockServer.URL+"/cgi")
+
+	tests := []struct {
+		host  string
+		found bool
+		asked []string
+	}{
+		{"first.i2p", true, []string{"/jump/first.i2p"}},
+		{"second.i2p", true, []string{"/jump/second.i2p", "/cgi?a=second.i2p"}},
+		{"none.i2p", false, []string{"/jump/none.i2p", "/cgi?a=none.i2p"}},
+		{"none.i2p", false, nil},
+	}
+	for _, tt := range tests {
+		asked = nil
+		got, err := js.Lookup(tt.host)
+		if tt.found && got != i2pkeys.I2PAddr(dest).Base32() || tt.found != (err == nil) {
+			t.Errorf("Lookup(%s) = %q, %v", tt.host, got, err)
+		}
+		if !slices.Equal(asked, tt.asked) {
+			t.Errorf("Lookup(%s) asked %q, want %q", tt.host, asked, tt.asked)
+		}
+	}
+}
+
+// TestJumpServiceSlowFallback tests that the next service is asked if the first
+// one doesn't answer.
+// Why: A service that is down takes a minute to fail.
+func TestJumpServiceSlowFallback(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host == "down.i2p" {
+				<-r.Context().Done()
+				return nil, r.Context().Err()
+			}
+			header := http.Header{"Location": {"http://abc123def456.b32.i2p/"}}
+			return &http.Response{StatusCode: http.StatusFound, Header: header, Body: http.NoBody, Request: r}, nil
+		})}
+		start := time.Now()
+		dest, err := NewJumpService(client, "http://down.i2p/jump/,http://up.i2p/jump/").Lookup("forum.i2p")
+		if err != nil || dest != "abc123def456.b32.i2p" {
+			t.Errorf("got %q, %v", dest, err)
+		}
+		if waited := time.Since(start); waited != nextJumpServiceDelay {
+			t.Errorf("waited %s", waited)
+		}
+	})
+}
+
+// TestJumpServiceAskedAgain verifies that a timed out request is repeated until
+// jumpTimeout.
+// Why: right after a start the first connection to a service often fails.
+func TestJumpServiceAskedAgain(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		timeouts int
+		took     time.Duration
+		ok       bool
+	}{
+		{"second connection works", 1, 30 * time.Second, true},
+		{"service is down", 100, jumpTimeout, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				asked := 0
+				client := &http.Client{Timeout: 30 * time.Second, Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					if asked++; asked <= test.timeouts {
+						<-r.Context().Done()
+						return nil, r.Context().Err()
+					}
+					header := http.Header{"Location": {"http://abc123def456.b32.i2p/"}}
+					return &http.Response{StatusCode: http.StatusFound, Header: header, Body: http.NoBody, Request: r}, nil
+				})}
+				start := time.Now()
+				_, err := NewJumpService(client, "http://slow.i2p/jump/").Lookup("forum.i2p")
+				if (err == nil) != test.ok || time.Since(start) != test.took {
+					t.Errorf("got error %v after %s", err, time.Since(start))
+				}
+			})
+		})
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // TestJumpServiceLookupErrors tests error handling in the jump service client.
 // Why: Network failures and invalid responses must be handled gracefully.
