@@ -19,7 +19,7 @@ its address book first, the jump service is asked for names it doesn't know.
                     |
                    No
                     |
-         Query jump services: http://reg.i2p/jump/forum.i2p, then
+         Query jump services: http://reg.i2p/jump/forum.i2p (by b32), then
          http://stats.i2p/cgi-bin/jump.cgi?a=forum.i2p
                     |
          Parse base64 destination from response
@@ -50,8 +50,11 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
+// regHost is reg.i2p, by its b32 address as routers may not know the name.
+const regHost = "shx5vqsw7usdaunyzr2qmes2fq37oumybpudrd4jjj4e4vk4uusa.b32.i2p"
+
 // DefaultJumpServiceURL is the jump services that are asked, in this order.
-const DefaultJumpServiceURL = "http://reg.i2p/jump/,http://stats.i2p/cgi-bin/jump.cgi"
+const DefaultJumpServiceURL = "http://" + regHost + "/jump/,http://stats.i2p/cgi-bin/jump.cgi"
 
 // defaultCacheTTL is how long resolved addresses stay cached before
 // requiring a fresh lookup. 1 hour balances freshness with performance.
@@ -64,6 +67,9 @@ const nextJumpServiceDelay = 5 * time.Second
 // jumpTimeout is how long a lookup may take in all. Right after a start,
 // connections and address books can take most of a minute.
 const jumpTimeout = 60 * time.Second
+
+// jumpRetryDelay is the wait before a jump service is asked again.
+const jumpRetryDelay = 2 * time.Second
 
 // unknownTTL is how long a jump service isn't asked again for a name that it had
 // no address for. stats.i2p blocks clients that repeat such requests.
@@ -244,14 +250,23 @@ func (j *JumpService) queryOnce(ctx context.Context, service, hostname string) (
 		return "", errNoDestination
 	}
 	dest, err := j.query(ctx, service, hostname)
-	for errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
-		// The connection timed out, a new one often works.
-		dest, err = j.query(ctx, service, hostname)
+	for isTemporary(service, err) && ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+		case <-time.After(jumpRetryDelay):
+			dest, err = j.query(ctx, service, hostname)
+		}
 	}
 	if errors.Is(err, errNoDestination) {
 		j.putCache(key, "")
 	}
 	return dest, err
+}
+
+// isTemporary reports whether a new request to a jump service may work. Right
+// after a start, connections time out and lookups of b32 addresses fail.
+func isTemporary(service string, err error) bool {
+	return errors.Is(err, context.DeadlineExceeded) || isUnresolved(err) && strings.Contains(service, ".b32.i2p/")
 }
 
 // ClearCache removes all cached entries.

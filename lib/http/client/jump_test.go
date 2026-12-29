@@ -1,6 +1,7 @@
 package httpclient
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -392,24 +393,30 @@ func TestJumpServiceSlowFallback(t *testing.T) {
 	})
 }
 
-// TestJumpServiceAskedAgain verifies that a timed out request is repeated until
-// jumpTimeout.
+// TestJumpServiceAskedAgain verifies that a request is repeated until
+// jumpTimeout if it timed out or a b32 address wasn't found.
 // Why: right after a start the first connection to a service often fails.
 func TestJumpServiceAskedAgain(t *testing.T) {
 	for _, test := range []struct {
-		name     string
-		timeouts int
-		took     time.Duration
-		ok       bool
+		name, service string
+		unresolved    bool
+		failures      int
+		took          time.Duration
+		ok            bool
 	}{
-		{"second connection works", 1, 30 * time.Second, true},
-		{"service is down", 100, jumpTimeout, false},
+		{"second connection works", "slow.i2p", false, 1, 30*time.Second + jumpRetryDelay, true},
+		{"service is down", "slow.i2p", false, 100, jumpTimeout, false},
+		{"second lookup works", regHost, true, 1, jumpRetryDelay, true},
+		{"service has an unknown name", "slow.i2p", true, 1, 0, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				asked := 0
 				client := &http.Client{Timeout: 30 * time.Second, Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-					if asked++; asked <= test.timeouts {
+					if asked++; asked <= test.failures {
+						if test.unresolved {
+							return nil, errors.New("Unable to resolve " + r.URL.Host)
+						}
 						<-r.Context().Done()
 						return nil, r.Context().Err()
 					}
@@ -417,7 +424,7 @@ func TestJumpServiceAskedAgain(t *testing.T) {
 					return &http.Response{StatusCode: http.StatusFound, Header: header, Body: http.NoBody, Request: r}, nil
 				})}
 				start := time.Now()
-				_, err := NewJumpService(client, "http://slow.i2p/jump/").Lookup("forum.i2p")
+				_, err := NewJumpService(client, "http://"+test.service+"/jump/").Lookup("forum.i2p")
 				if (err == nil) != test.ok || time.Since(start) != test.took {
 					t.Errorf("got error %v after %s", err, time.Since(start))
 				}
