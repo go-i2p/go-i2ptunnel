@@ -26,6 +26,7 @@ import (
 	httpinspector "github.com/go-i2p/go-connfilter/http"
 	"github.com/go-i2p/go-forward/config"
 	"github.com/go-i2p/go-forward/stream"
+	"github.com/go-i2p/go-i2ptunnel/lib/addressbook"
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 	"github.com/go-i2p/go-i2ptunnel/lib/core/validate"
 	httpclient "github.com/go-i2p/go-i2ptunnel/lib/http/client"
@@ -70,6 +71,8 @@ type HTTPBidirectional struct {
 	// Uses an I2P-routed HTTP client so stats.i2p is reachable.
 	// Initialized in NewHTTPBidirectional; nil disables jump service lookup.
 	Jump *httpclient.JumpService
+	// Book has the names from address book subscriptions
+	Book *addressbook.Book
 	// Outproxy routes clearnet (non-.i2p) HTTP requests through an I2P exit node.
 	// Nil or inactive means clearnet requests are rejected with an error.
 	Outproxy *httpclient.Outproxy
@@ -123,6 +126,8 @@ func (h *HTTPBidirectional) Start() error {
 	if err != nil {
 		return err
 	}
+
+	go h.Book.Run(h.ctx, h.DialContext)
 
 	h.SetStatus(i2ptunnel.I2PTunnelStatusRunning)
 	if h.Metrics != nil {
@@ -285,6 +290,7 @@ func (h *HTTPBidirectional) Target() string {
 // Options returns the tunnel's configuration as a string map.
 func (h *HTTPBidirectional) Options() map[string]string {
 	options := h.TunnelBase.Options()
+	options["addressbook"] = h.Book.Dir()
 	if h.Addr != nil {
 		options["target"] = h.Addr.String()
 	}
@@ -314,12 +320,15 @@ func (h *HTTPBidirectional) SetOptions(opts map[string]string) error {
 		}
 		h.Addr = addr
 	}
-	h.applyOutproxyOpts(opts)
+	h.applyProxyOpts(opts)
 	return nil
 }
 
-// applyOutproxyOpts updates the outproxy config from opts if present.
-func (h *HTTPBidirectional) applyOutproxyOpts(opts map[string]string) {
+// applyProxyOpts updates the address book and outproxy config from opts if present.
+func (h *HTTPBidirectional) applyProxyOpts(opts map[string]string) {
+	if dir, ok := opts["addressbook"]; ok {
+		h.Book = addressbook.New(dir)
+	}
 	if outproxy, ok := opts["outproxy"]; ok {
 		if h.Outproxy == nil {
 			h.Outproxy = &httpclient.Outproxy{}
@@ -352,6 +361,6 @@ func (h *HTTPBidirectional) LoadConfig(path string) error {
 	}
 	h.TunnelConfig = *newConfig
 	h.Addr = targetAddr
-	h.applyOutproxyOpts(httpclient.ConfigOptions(*newConfig))
+	h.applyProxyOpts(httpclient.ConfigOptions(*newConfig))
 	return nil
 }

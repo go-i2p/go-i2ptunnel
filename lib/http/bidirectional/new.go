@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tunnelconfig "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
+	"github.com/go-i2p/go-i2ptunnel/lib/addressbook"
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 	httpClientSanitize "github.com/go-i2p/go-i2ptunnel/lib/http/client"
 	httpServerSanitize "github.com/go-i2p/go-i2ptunnel/lib/http/server"
@@ -55,9 +56,10 @@ func NewHTTPBidirectional(config tunnelconfig.TunnelConfig, samAddr string) (*HT
 		ServerConfig: httpServerSanitize.DefaultHTTPServerConfig(),
 		ClientConfig: httpClientSanitize.DefaultHTTPClientConfig(),
 		Jump:         httpClientSanitize.NewJumpService(jumpClient, httpClientSanitize.DefaultJumpServiceURL),
+		Book:         addressbook.New(addressbook.DefaultDir),
 		Outproxy:     &httpClientSanitize.Outproxy{},
 		done:         make(chan struct{}),
 	}
-	h.applyOutproxyOpts(httpClientSanitize.ConfigOptions(config))
+	h.applyProxyOpts(httpClientSanitize.ConfigOptions(config))
 	return h, nil
 }

@@ -36,6 +36,7 @@ import (
 
 	httpinspector "github.com/go-i2p/go-connfilter/http"
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
+	"github.com/go-i2p/go-i2ptunnel/lib/addressbook"
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 	"github.com/go-i2p/go-i2ptunnel/lib/metrics"
 	"github.com/go-i2p/onramp"
@@ -66,12 +67,14 @@ type HTTPClient struct {
 	stopOnce sync.Once
 	// Mutex for server operations
 	mu sync.Mutex
-	// Mutex protecting Jump and Outproxy fields from concurrent read/write access.
+	// Mutex protecting Jump, Book and Outproxy fields from concurrent read/write access.
 	// Separate from mu (held for the entire Start→Serve lifetime) to avoid deadlocks
 	// when dial handlers read these fields during active request serving.
 	fieldsMu sync.RWMutex
 	// Jump service client for resolving human-readable .i2p hostnames
 	Jump *JumpService
+	// Book has the names from address book subscriptions
+	Book *addressbook.Book
 	// Outproxy for routing clearnet HTTP requests through I2P
 	Outproxy *Outproxy
 	// Helpers holds the addresses from address helper links
@@ -100,7 +103,7 @@ func (h *HTTPClient) connectDial(network, addr string) (net.Conn, error) {
 	if !IsI2PAddress(host) {
 		conn, err = outproxy.Connect(h.Garlic, network, addr)
 	} else {
-		conn, err = DialI2P(context.Background(), h.Garlic, h.resolveJump, network, addr)
+		conn, err = DialI2P(context.Background(), h.Garlic, h.resolveBook, h.resolveJump, network, addr)
 	}
 	if err != nil {
 		if h.Metrics != nil {
@@ -169,6 +172,9 @@ func (h *HTTPClient) Start() error {
 		h.Metrics.RecordStart()
 	}
 	server := h.Server
+	h.fieldsMu.RLock()
+	go h.Book.Run(h.ctx, h.DialContext)
+	h.fieldsMu.RUnlock()
 	// Stop needs the lock while the server runs.
 	h.mu.Unlock()
 	if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
@@ -234,6 +240,7 @@ func (h *HTTPClient) Options() map[string]string {
 	if h.Jump != nil {
 		options["jumpservice"] = h.Jump.URL()
 	}
+	options["addressbook"] = h.Book.Dir()
 	if h.Outproxy != nil && h.Outproxy.Address != "" {
 		options["outproxy"] = h.Outproxy.Address
 		if h.Outproxy.Enabled {
@@ -275,7 +282,7 @@ func validateHTTPClientOpts(opts map[string]string) error {
 // no outproxy.enabled.
 func ConfigOptions(config i2pconv.TunnelConfig) map[string]string {
 	opts := make(map[string]string)
-	for _, key := range []string{"jumpservice", "outproxy", "outproxy.enabled"} {
+	for _, key := range []string{"jumpservice", "addressbook", "outproxy", "outproxy.enabled"} {
 		if value, ok := config.Tunnel[key]; ok {
 			opts[key] = fmt.Sprint(value)
 		}
@@ -302,6 +309,9 @@ func (h *HTTPClient) applyConfigOptions(config i2pconv.TunnelConfig) error {
 func (h *HTTPClient) applyHTTPClientOpts(opts map[string]string) {
 	if jumpURL, ok := opts["jumpservice"]; ok {
 		h.applyJumpOption(jumpURL)
+	}
+	if dir, ok := opts["addressbook"]; ok {
+		h.Book = addressbook.New(dir)
 	}
 	if outAddr, ok := opts["outproxy"]; ok {
 		h.applyOutproxyAddress(outAddr)

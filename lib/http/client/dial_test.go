@@ -9,6 +9,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/go-i2p/go-i2ptunnel/lib/addressbook"
 )
 
 type fakeGarlic struct {
@@ -39,6 +41,7 @@ func TestDialI2P(t *testing.T) {
 			"known.i2p:80":        nil,
 			"offline.i2p:80":      errors.New("connection attempt timed out"),
 			"resolved.b32.i2p:80": nil,
+			"list.b32.i2p:80":     nil,
 		}}
 	}
 	for _, test := range []struct {
@@ -49,12 +52,23 @@ func TestDialI2P(t *testing.T) {
 	}{
 		{"known name", "known.i2p:80", []string{"known.i2p:80"}, 0, true},
 		{"known name of a site that is offline", "offline.i2p:80", []string{"offline.i2p:80"}, 0, false},
+		{"name from the address book", "listed.i2p:80", []string{"listed.i2p:80", "list.b32.i2p:80"}, 0, true},
+		{"name from the address book of a site that is offline", "listed-offline.i2p:80", []string{"listed-offline.i2p:80", "gone.b32.i2p:80"}, 0, false},
 		{"name from the jump service", "new.i2p:80", []string{"new.i2p:80", "resolved.b32.i2p:80"}, 1, true},
 		{"unknown name", "unknown.i2p:80", []string{"unknown.i2p:80", "unknown.i2p:80"}, 1, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			g, jumps := garlic(), 0
-			_, err := DialI2P(context.Background(), g, func(addr string) string {
+			book := func(addr string) string {
+				switch addr {
+				case "listed.i2p:80", "known.i2p:80":
+					return "list.b32.i2p:80"
+				case "listed-offline.i2p:80":
+					return "gone.b32.i2p:80"
+				}
+				return addr
+			}
+			_, err := DialI2P(context.Background(), g, book, func(addr string) string {
 				jumps++
 				if addr == "new.i2p:80" {
 					return "resolved.b32.i2p:80"
@@ -71,30 +85,43 @@ func TestDialI2P(t *testing.T) {
 	}
 }
 
-// TestDialI2PNameArrives verifies that a name is dialed once the router knows it.
+// TestDialI2PNameArrives verifies that a name is dialed once the router or the
+// address book knows it.
 // Why: right after the first start the address books are often there before the
 // jump service answers.
 func TestDialI2PNameArrives(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		defer time.Sleep(time.Minute) // until the lookup has ended
-		g := &fakeGarlic{known: map[string]error{}}
-		time.AfterFunc(3*time.Second, func() {
-			g.mu.Lock()
-			defer g.mu.Unlock()
-			g.known["new.i2p:80"] = nil
+	for _, test := range []struct{ name, dialed string }{
+		{"router", "new.i2p:80"},
+		{"address book", "new.b32.i2p:80"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				defer time.Sleep(time.Minute) // until the lookup has ended
+				g := &fakeGarlic{known: map[string]error{}}
+				start := time.Now()
+				time.AfterFunc(3*time.Second, func() {
+					g.mu.Lock()
+					defer g.mu.Unlock()
+					g.known[test.dialed] = nil
+				})
+				_, err := DialI2P(context.Background(), g, func(addr string) string {
+					if time.Since(start) >= 3*time.Second {
+						return test.dialed
+					}
+					return addr
+				}, func(addr string) string {
+					time.Sleep(30 * time.Second)
+					return addr
+				}, "tcp", "new.i2p:80")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if took := time.Since(start); took != 2*nameCheckInterval {
+					t.Errorf("connected after %v", took)
+				}
+			})
 		})
-		start := time.Now()
-		_, err := DialI2P(context.Background(), g, func(addr string) string {
-			time.Sleep(30 * time.Second)
-			return addr
-		}, "tcp", "new.i2p:80")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if took := time.Since(start); took != 2*nameCheckInterval {
-			t.Errorf("connected after %v", took)
-		}
-	})
+	}
 }
 
 // TestDialI2PCanceled verifies that a lookup doesn't outlast its request.
@@ -104,7 +131,7 @@ func TestDialI2PCanceled(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 		start := time.Now()
-		_, err := DialI2P(ctx, &fakeGarlic{}, func(addr string) string {
+		_, err := DialI2P(ctx, &fakeGarlic{}, addressbook.New("").Resolve, func(addr string) string {
 			time.Sleep(30 * time.Second)
 			return addr
 		}, "tcp", "new.i2p:80")
