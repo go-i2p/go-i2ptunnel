@@ -5,15 +5,21 @@ import (
 	"errors"
 	"net"
 	"slices"
+	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 type fakeGarlic struct {
+	mu     sync.Mutex
 	known  map[string]error
 	dialed []string
 }
 
 func (g *fakeGarlic) DialContext(_ context.Context, _, addr string) (net.Conn, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	g.dialed = append(g.dialed, addr)
 	err, ok := g.known[addr]
 	if !ok {
@@ -44,7 +50,7 @@ func TestDialI2P(t *testing.T) {
 		{"known name", "known.i2p:80", []string{"known.i2p:80"}, 0, true},
 		{"known name of a site that is offline", "offline.i2p:80", []string{"offline.i2p:80"}, 0, false},
 		{"name from the jump service", "new.i2p:80", []string{"new.i2p:80", "resolved.b32.i2p:80"}, 1, true},
-		{"unknown name", "unknown.i2p:80", []string{"unknown.i2p:80"}, 1, false},
+		{"unknown name", "unknown.i2p:80", []string{"unknown.i2p:80", "unknown.i2p:80"}, 1, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			g, jumps := garlic(), 0
@@ -63,4 +69,47 @@ func TestDialI2P(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestDialI2PNameArrives verifies that a name is dialed once the router knows it.
+// Why: right after the first start the address books are often there before the
+// jump service answers.
+func TestDialI2PNameArrives(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		defer time.Sleep(time.Minute) // until the lookup has ended
+		g := &fakeGarlic{known: map[string]error{}}
+		time.AfterFunc(3*time.Second, func() {
+			g.mu.Lock()
+			defer g.mu.Unlock()
+			g.known["new.i2p:80"] = nil
+		})
+		start := time.Now()
+		_, err := DialI2P(context.Background(), g, func(addr string) string {
+			time.Sleep(30 * time.Second)
+			return addr
+		}, "tcp", "new.i2p:80")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if took := time.Since(start); took != 2*nameCheckInterval {
+			t.Errorf("connected after %v", took)
+		}
+	})
+}
+
+// TestDialI2PCanceled verifies that a lookup doesn't outlast its request.
+func TestDialI2PCanceled(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		defer time.Sleep(time.Minute) // until the lookup has ended
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		start := time.Now()
+		_, err := DialI2P(ctx, &fakeGarlic{}, func(addr string) string {
+			time.Sleep(30 * time.Second)
+			return addr
+		}, "tcp", "new.i2p:80")
+		if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != time.Second {
+			t.Errorf("got %v after %v", err, time.Since(start))
+		}
+	})
 }

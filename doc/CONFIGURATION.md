@@ -91,7 +91,7 @@ request from the client.
 
 | Option | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `jumpservice` | string | — | `http://stats.i2p/cgi-bin/jump.cgi` | Jump service URL for resolving `.i2p` hostnames that are not in the router's address book (e.g., `forum.i2p`). Set to empty string to disable. Only needed for names that are not `.b32.i2p` addresses. |
+| `jumpservice` | string | — | `reg.i2p`, then `stats.i2p` | Jump service URLs, separated by commas, for resolving `.i2p` hostnames that are not in the router's address book (e.g., `forum.i2p`). Set to empty string to disable. Only needed for names that are not `.b32.i2p` addresses. |
 
 ## Bidirectional Tunnel Options
 
