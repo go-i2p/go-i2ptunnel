@@ -1,0 +1,15 @@
+<h1>I2P router</h1>
+{{if .}}
+<div class="{{if .Ready}}status-running{{else}}status-starting{{end}}">{{.State}}</div>
+<div class="cards">
+    <div class="card"><small>Received</small><b>{{.InboundRate}}</b></div>
+    <div class="card"><small>Sent</small><b>{{.OutboundRate}}</b></div>
+    <div class="card"><small>Active peers</small><b>{{.ActivePeers}}</b><small>{{.KnownPeers}} known</small></div>
+    <div class="card"><small>Tunnels in / out</small><b>{{.Inbound}} / {{.Outbound}}</b><small>{{.Participating}} for others</small></div>
+    <div class="card"><small>Uptime</small><b>{{.Uptime}}</b><small>Version {{.Version}}</small></div>
+    <div class="card"><small>Network</small><b>{{.Reachability}}</b></div>
+</div>
+{{else}}
+<div class="muted">The router doesn't answer. It may still be starting.</div>
+{{end}}
+<h2>Tunnels</h2>

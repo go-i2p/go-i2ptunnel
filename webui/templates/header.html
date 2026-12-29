@@ -1,19 +1,36 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{if .Refresh}}<meta http-equiv="refresh" content="10">{{end}}
+    <title>I2P router console</title>
     <style>
-        .mini-tunnel {
-            border: 1px solid #ccc;
-            padding: 10px;
-            margin: 5px;
-            display: inline-block;
-            min-width: 200px;
+        :root {
+            color-scheme: light dark;
+            --page: #f4f6f8; --card: #fff; --line: #d8dee6; --text: #1b2430; --muted: #5b6878;
+            --good: #0a7a4b; --busy: #96610a; --bad: #c02f2f; --link: #1a66c2;
         }
-        .status-running { color: green; }
-        .status-stopped { color: red; }
-        .status-starting { color: orange; }
-        .status-stopping { color: orange; }
-        .status-failed { color: darkred; }
-        .status-unknown { color: gray; }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --page: #0d1218; --card: #141b24; --line: #263240; --text: #dbe3ec; --muted: #93a1b2;
+                --good: #35d08c; --busy: #f0ab3d; --bad: #ff7b7b; --link: #6bb3ff;
+            }
+        }
+        body { margin: 0 auto; max-width: 960px; padding: 24px 16px; background: var(--page); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        h2 { font-size: 16px; margin: 28px 0 10px; }
+        h3 { font-size: 15px; margin: 0; }
+        a { color: var(--link); }
+        small, .muted { color: var(--muted); }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+        .card, .mini-tunnel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+        .card b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+        .mini-tunnel { margin-bottom: 12px; overflow-wrap: anywhere; }
+        .status-running { color: var(--good); }
+        .status-starting, .status-stopping { color: var(--busy); }
+        .status-failed, .error { color: var(--bad); }
+        .status-stopped, .status-unknown { color: var(--muted); }
     </style>
 </head>
+<body>
