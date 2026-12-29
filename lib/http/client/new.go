@@ -9,11 +9,12 @@ import (
 	"time"
 
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
+	"github.com/go-i2p/go-i2ptunnel/lib/addressbook"
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 )
 
-// nameCheckInterval is how often the router is asked again for a name that the
-// jump service is looking up.
+// nameCheckInterval is how often the router and the address book are asked again
+// for a name that the jump service is looking up.
 const nameCheckInterval = 2 * time.Second
 
 // NewHTTPClient creates a new HTTP Client tunnel with the given configuration
@@ -40,6 +41,7 @@ func NewHTTPClient(config i2pconv.TunnelConfig, samAddr string) (*HTTPClient, er
 		Config:   DefaultHTTPClientConfig(),
 		done:     make(chan struct{}),
 		Jump:     NewJumpService(jumpClient, DefaultJumpServiceURL),
+		Book:     addressbook.New(addressbook.DefaultDir),
 		Outproxy: &Outproxy{},
 	}
 	if err := h.applyConfigOptions(config); err != nil {
@@ -65,7 +67,7 @@ func (h *HTTPClient) DialContext(ctx context.Context, network, addr string) (c n
 	if !IsI2PAddress(host) || outproxy.DialedAt(addr) {
 		return dialOutproxySnapshot(outproxy, h.Garlic, network, addr)
 	}
-	return DialI2P(ctx, h.Garlic, h.resolveJump, network, addr)
+	return DialI2P(ctx, h.Garlic, h.resolveBook, h.resolveJump, network, addr)
 }
 
 // Dial connects to addr over the I2P network without an explicit context.
@@ -82,21 +84,32 @@ func (h *HTTPClient) Dial(network, addr string) (c net.Conn, err error) {
 	if !IsI2PAddress(host) || outproxy.DialedAt(addr) {
 		return dialOutproxySnapshot(outproxy, h.Garlic, network, addr)
 	}
-	return DialI2P(context.Background(), h.Garlic, h.resolveJump, network, addr)
+	return DialI2P(context.Background(), h.Garlic, h.resolveBook, h.resolveJump, network, addr)
 }
 
-// DialI2P connects to an .i2p address. It only asks the jump service, with
-// resolve, for a name that the router doesn't know.
+// DialI2P connects to an .i2p address. A name that the router doesn't know is
+// looked up in the address book, with book, and then with the jump service, with
+// jump. Both return addr if they don't know the name either.
 func DialI2P(ctx context.Context, garlic interface {
 	DialContext(ctx context.Context, network, addr string) (net.Conn, error)
-}, resolve func(addr string) string, network, addr string,
+}, book, jump func(addr string) string, network, addr string,
 ) (net.Conn, error) {
-	conn, err := garlic.DialContext(ctx, network, addr)
-	if !isUnresolved(err) {
+	dial := func() (conn net.Conn, known bool, err error) {
+		conn, err = garlic.DialContext(ctx, network, addr)
+		if !isUnresolved(err) {
+			return conn, true, err
+		}
+		if dest := book(addr); dest != addr {
+			conn, err = garlic.DialContext(ctx, network, dest)
+			return conn, true, err
+		}
+		return nil, false, err
+	}
+	if conn, known, err := dial(); known {
 		return conn, err
 	}
 	resolved := make(chan string, 1)
-	go func() { resolved <- resolve(addr) }()
+	go func() { resolved <- jump(addr) }()
 	again := time.NewTicker(nameCheckInterval)
 	defer again.Stop()
 	for {
@@ -106,8 +119,8 @@ func DialI2P(ctx context.Context, garlic interface {
 		case dest := <-resolved:
 			return garlic.DialContext(ctx, network, dest)
 		case <-again.C:
-			// The router may have got the name with an address book meanwhile.
-			if conn, err := garlic.DialContext(ctx, network, addr); !isUnresolved(err) {
+			// An address book may have got the name meanwhile.
+			if conn, known, err := dial(); known {
 				return conn, err
 			}
 		}
@@ -118,6 +131,13 @@ func DialI2P(ctx context.Context, garlic interface {
 // the name.
 func isUnresolved(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "Unable to resolve")
+}
+
+// resolveBook looks up addr in the address book.
+func (h *HTTPClient) resolveBook(addr string) string {
+	h.fieldsMu.RLock()
+	defer h.fieldsMu.RUnlock()
+	return h.Book.Resolve(addr)
 }
 
 // resolveJump attempts to resolve a human-readable .i2p hostname using an

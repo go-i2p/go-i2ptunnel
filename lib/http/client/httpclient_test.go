@@ -10,6 +10,7 @@ import (
 	"time"
 
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
+	"github.com/go-i2p/go-i2ptunnel/lib/addressbook"
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 )
 
@@ -232,11 +233,14 @@ func TestHTTPClientConfigOptions(t *testing.T) {
 	tests := []struct {
 		name, options, outproxy string
 		enabled, jump           bool
+		book                    string
 	}{
-		{"none", "", "", false, true},
-		{"outproxy", "outproxy: exit.i2p", "exit.i2p", true, true},
-		{"disabled outproxy", "outproxy: exit.i2p\n      outproxy.enabled: false", "exit.i2p", false, true},
-		{"no jump service", `jumpservice: ""`, "", false, false},
+		{"none", "", "", false, true, "addressbook"},
+		{"outproxy", "outproxy: exit.i2p", "exit.i2p", true, true, "addressbook"},
+		{"disabled outproxy", "outproxy: exit.i2p\n      outproxy.enabled: false", "exit.i2p", false, true, "addressbook"},
+		{"no jump service", `jumpservice: ""`, "", false, false, "addressbook"},
+		{"other address book", "addressbook: /var/lib/names", "", false, true, "/var/lib/names"},
+		{"no address book", `addressbook: ""`, "", false, true, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -246,7 +250,7 @@ func TestHTTPClientConfigOptions(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			client := &HTTPClient{Jump: NewJumpService(nil, "")}
+			client := &HTTPClient{Jump: NewJumpService(nil, ""), Book: addressbook.New(addressbook.DefaultDir)}
 			if err := client.LoadConfig(path); err != nil {
 				t.Fatal(err)
 			}
@@ -260,6 +264,9 @@ func TestHTTPClientConfigOptions(t *testing.T) {
 			}
 			if (client.Jump != nil) != tt.jump {
 				t.Errorf("got jump service %v, want one: %v", client.Jump, tt.jump)
+			}
+			if got := client.Options()["addressbook"]; got != tt.book {
+				t.Errorf("got address book %q, want %q", got, tt.book)
 			}
 		})
 	}

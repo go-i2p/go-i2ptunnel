@@ -91,7 +91,26 @@ request from the client.
 
 | Option | Type | Required | Default | Description |
 |---|---|---|---|---|
+| `addressbook` | string | — | `addressbook` | Folder of the [address book](#address-book). Set to empty string to disable. |
 | `jumpservice` | string | — | `reg.i2p`, then `stats.i2p` | Jump service URLs, separated by commas, for resolving `.i2p` hostnames that are not in the router's address book (e.g., `forum.i2p`). Set to empty string to disable. Only needed for names that are not `.b32.i2p` addresses. |
+
+### Address Book
+
+`httpclient` and `httpbidirectional` tunnels subscribe to lists of `.i2p` names.
+A name is looked up in this order:
+
+1. The router's address book, with your own names and the built-in ones.
+2. The downloaded lists. The first list that has the name wins. They can't
+   replace a name that the router knows.
+3. The jump services.
+
+Put the addresses of the lists into `addressbook/subscriptions.txt`, one per line.
+Without this file, the lists of `reg.i2p`, `stats.i2p` and `notbob.i2p` are used.
+An empty file turns the downloads off.
+
+The lists are downloaded over the tunnel when it starts, and then checked for
+changes every 12 hours. They are kept in `addressbook/subscriptions/`. Changes to
+the files count without a restart. Tunnels with the same folder share the lists.
 
 ## Bidirectional Tunnel Options
 

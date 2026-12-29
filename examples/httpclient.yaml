@@ -14,6 +14,11 @@ tunnels:
     # Bind to localhost only
     interface: "127.0.0.1"
     # options:
+    # Folder of the address book, which subscribes to lists of .i2p names
+    # Default: addressbook, in the current directory
+    # Set to empty string to disable it
+    #   addressbook: ""
+    #
     # Jump services, separated by commas, for resolving human-readable .i2p names
     # Default: the ones of reg.i2p and stats.i2p
     # Set to empty string to disable jump service lookups
