@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"fmt"
 	"log"
 	"net/http"
@@ -36,10 +37,32 @@ func (cg *ControllerGroup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if cg.handleMetricsRoute(w, r) {
 		return
 	}
+	page := &pageBuffer{ResponseWriter: w, status: http.StatusOK}
+	cg.routeRequest(page, r)
+	if page.status >= 300 && page.status < 400 {
+		w.WriteHeader(page.status)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(page.status)
 	cg.HandleHTMLHeader(r, w)
 	defer cg.HandleHTMLFooter(r, w)
-	cg.routeRequest(w, r)
+	if _, err := page.body.WriteTo(w); err != nil {
+		log.Printf("failed to send the page: %v", err)
+	}
 }
+
+// pageBuffer holds back a page until its status is known, since a redirect or an
+// error can't be sent once the HTML header is written.
+type pageBuffer struct {
+	http.ResponseWriter
+	status int
+	body   bytes.Buffer
+}
+
+func (p *pageBuffer) WriteHeader(status int) { p.status = status }
+
+func (p *pageBuffer) Write(b []byte) (int, error) { return p.body.Write(b) }
 
 // routeRequest dispatches the request to the correct handler after headers are written.
 func (cg *ControllerGroup) routeRequest(w http.ResponseWriter, r *http.Request) {
