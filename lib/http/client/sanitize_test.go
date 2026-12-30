@@ -93,7 +93,6 @@ func TestDefaultHTTPClientConfig(t *testing.T) {
 			{"Accept-Encoding", "gzip", true},
 			{"From", "user@example.com", false},
 			{"Referer", "http://other.i2p/page", false},
-			{"Referer", "http://example.i2p/page", true},
 			{"Authorization", "NTLM TlRMTVNTUAAB", false},
 			{"Authorization", "Negotiate TlRMTVNTUAAB", false},
 			{"Authorization", "Basic dXNlcjpwYXNz", true},
@@ -109,6 +108,26 @@ func TestDefaultHTTPClientConfig(t *testing.T) {
 
 			if kept := req.Header.Get(tt.header) == tt.value; kept != tt.keep {
 				t.Errorf("%s: %s kept: %v, want %v", tt.header, tt.value, kept, tt.keep)
+			}
+		}
+	})
+
+	t.Run("sends I2P sites only the path of the Referer", func(t *testing.T) {
+		for _, tt := range []struct{ site, referer, want string }{
+			{"http://example.i2p/image.png", "http://example.i2p/page?a=b", "/page?a=b"},
+			{"http://example.i2p/image.png", "http://example.i2p", "/"},
+			{"http://example.i2p/image.png", "/page", ""},
+			{"http://example.com/image.png", "http://example.com/page", "http://example.com/page"},
+		} {
+			req, _ := http.NewRequest("GET", tt.site, nil)
+			req.Header.Set("Referer", tt.referer)
+
+			if err := config.OnRequest(req); err != nil {
+				t.Fatalf("OnRequest returned error: %v", err)
+			}
+
+			if got := req.Referer(); got != tt.want {
+				t.Errorf("%s: got Referer %q for %q, want %q", tt.site, got, tt.referer, tt.want)
 			}
 		}
 	})

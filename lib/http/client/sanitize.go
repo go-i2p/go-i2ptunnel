@@ -46,9 +46,12 @@ func defaultHTTPClientRequestFilter(req *http.Request) error {
 		}
 	}
 
-	// Other sites must not learn where the user comes from.
+	// Other sites must not learn where the user comes from. I2P sites get only
+	// the path, as from Java I2P: some refuse requests with a complete Referer.
 	if referer, err := url.Parse(req.Referer()); err != nil || !strings.EqualFold(referer.Host, req.Host) {
 		req.Header.Del("Referer")
+	} else if req.Referer() != "" && IsI2PAddress(req.Host) {
+		req.Header.Set("Referer", referer.RequestURI())
 	}
 
 	// NTLM sends the name of the user and of the computer.
