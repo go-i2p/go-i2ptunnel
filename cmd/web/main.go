@@ -20,12 +20,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to listen on %s: %v", addr, err)
 	}
+	handler := &startingHandler{}
+	served := make(chan error, 1)
+	go func() { served <- http.Serve(ln, handler) }()
 	controllerGroup, err := controller.NewControllerGroup(*configDir)
 	if err != nil {
 		log.Fatalf("failed to initialize controller group from %q: %v", *configDir, err)
 	}
 	controllerGroup.StartOnLoad()
-	if err := http.Serve(ln, controllerGroup); err != nil {
+	handler.Ready(controllerGroup)
+	if err := <-served; err != nil {
 		log.Fatalf("http server error: %v", err)
 	}
 }
