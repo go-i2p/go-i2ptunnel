@@ -159,6 +159,7 @@ func (h *HTTPClient) Start() error {
 	h.ProxyHttpServer.ConnectDial = h.connectDial
 	h.Helpers.FilterProxy(proxy)
 	FilterProxy(proxy, h.Config)
+	ShowErrorPages(proxy)
 	// set up local listener
 	listener, err := net.Listen("tcp", net.JoinHostPort(h.Interface, strconv.Itoa(h.Port)))
 	if err != nil {

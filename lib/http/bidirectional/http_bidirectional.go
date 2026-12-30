@@ -156,6 +156,7 @@ func (h *HTTPBidirectional) startHTTPProxy() (chan error, error) {
 	}
 	h.Helpers.FilterProxy(proxy)
 	httpclient.FilterProxy(proxy, h.ClientConfig)
+	httpclient.ShowErrorPages(proxy)
 	h.httpServer = &http.Server{Handler: proxy}
 	proxyErrCh := make(chan error, 1)
 	go func() {
