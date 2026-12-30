@@ -3,6 +3,7 @@ package httpclient
 import (
 	"context"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"strings"
@@ -19,7 +20,7 @@ const nameCheckInterval = 2 * time.Second
 
 // NewHTTPClient creates a new HTTP Client tunnel with the given configuration
 func NewHTTPClient(config i2pconv.TunnelConfig, samAddr string) (*HTTPClient, error) {
-	garlic, err := i2ptunnel.NewGarlicFromConfig(config, samAddr)
+	garlic, err := i2ptunnel.NewGarlicFromConfig(withConnectDelay(config), samAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -49,6 +50,22 @@ func NewHTTPClient(config i2pconv.TunnelConfig, samAddr string) (*HTTPClient, er
 		return nil, err
 	}
 	return h, nil
+}
+
+// connectDelayOption is how many milliseconds a connection waits for its first
+// data, to send it along with the connection request. A browser always sends
+// first, so this saves a round trip. Java I2P uses 500 for its HTTP proxy too.
+const connectDelayOption = "i2p.streaming.connectDelay"
+
+// withConnectDelay returns config with a connect delay, unless it has one.
+func withConnectDelay(config i2pconv.TunnelConfig) i2pconv.TunnelConfig {
+	if _, ok := config.Tunnel[connectDelayOption]; ok {
+		return config
+	}
+	options := map[string]interface{}{connectDelayOption: 500}
+	maps.Copy(options, config.Tunnel)
+	config.Tunnel = options
+	return config
 }
 
 // DialContext connects to addr over the I2P network, routing clearnet
