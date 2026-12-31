@@ -27,6 +27,7 @@ Key features:
 import (
 	"context"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -174,6 +175,7 @@ func (h *HTTPClient) Start() error {
 	server := h.Server
 	h.fieldsMu.RLock()
 	go h.Book.Run(h.ctx, h.DialContext)
+	go h.openSession(h.Garlic)
 	h.fieldsMu.RUnlock()
 	// Stop needs the lock while the server runs.
 	h.mu.Unlock()
@@ -183,6 +185,17 @@ func (h *HTTPClient) Start() error {
 		return err
 	}
 	return nil
+}
+
+// openSession builds the tunnels ahead of the first request. If that fails, the
+// next request tries it again.
+func (h *HTTPClient) openSession(garlic *onramp.Garlic) {
+	if garlic == nil {
+		return
+	}
+	if _, err := garlic.Primary(); err != nil {
+		log.Printf("failed to open the I2P session of %q: %v", h.Name(), err)
+	}
 }
 
 // shutdownTimeout is the maximum time to wait for graceful HTTP server shutdown.
