@@ -1,12 +1,14 @@
 package tcp
 
 import (
+	"io"
 	"net"
 	"strconv"
 	"testing"
 	"time"
 
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
+	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 	client "github.com/go-i2p/go-i2ptunnel/lib/tcp/client"
 	server "github.com/go-i2p/go-i2ptunnel/lib/tcp/server"
 )
@@ -33,6 +35,20 @@ func RandomUDPPort() int {
 	return RandomOpenPort("udp")
 }
 
+// waitForStatus polls until the tunnel reaches want or the timeout elapses.
+func waitForStatus(tunnel interface {
+	Status() i2ptunnel.I2PTunnelStatus
+}, want i2ptunnel.I2PTunnelStatus, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if tunnel.Status() == want {
+			return true
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return tunnel.Status() == want
+}
+
 func TestTCPTunnel(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test: needs a router with tunnels")
@@ -42,6 +58,27 @@ func TestTCPTunnel(t *testing.T) {
 	sport := RandomTCPPort()
 	t.Logf("Selected server port: %d", sport)
 
+	// A TCP server tunnel forwards each inbound I2P connection to a local TCP
+	// service (its Target). Stand up a local echo service so the tunnel has a
+	// real destination to forward to, per the I2P TCP server tunnel spec.
+	echo, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("Failed to start echo service: %v", err)
+	}
+	defer echo.Close()
+	go func() {
+		for {
+			c, err := echo.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				io.Copy(c, c)
+			}(c)
+		}
+	}()
+
 	// Setup server config
 	t.Log("Setting up server configuration...")
 	serverConfig := i2pconv.TunnelConfig{
@@ -49,6 +86,7 @@ func TestTCPTunnel(t *testing.T) {
 		Type:      "tcpserver",
 		Port:      sport,
 		Interface: "127.0.0.1",
+		Target:    echo.Addr().String(),
 	}
 
 	// Create and start server
@@ -69,7 +107,9 @@ func TestTCPTunnel(t *testing.T) {
 	t.Logf("Selected client port: %d", cport)
 
 	t.Log("Waiting for server startup...")
-	time.Sleep(2 * time.Second)
+	if !waitForStatus(srv, i2ptunnel.I2PTunnelStatusRunning, 30*time.Second) {
+		t.Fatalf("Server tunnel never reached Running status (last error: %v)", srv.Error())
+	}
 
 	// Verify the server obtained an I2P address (requires PersistentKey or key provisioning)
 	serverAddr := srv.Address()
@@ -103,7 +143,9 @@ func TestTCPTunnel(t *testing.T) {
 	defer cli.Stop()
 
 	t.Log("Waiting for client startup...")
-	time.Sleep(2 * time.Second)
+	if !waitForStatus(cli, i2ptunnel.I2PTunnelStatusRunning, 30*time.Second) {
+		t.Fatalf("Client tunnel never reached Running status (last error: %v)", cli.Error())
+	}
 
 	// Test data transfer
 	testData := []byte("Hello I2P!")
