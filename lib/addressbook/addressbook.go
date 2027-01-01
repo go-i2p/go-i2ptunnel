@@ -5,7 +5,9 @@ package addressbook
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -54,6 +56,11 @@ const (
 	downloadTimeout = 5 * time.Minute
 )
 
+var (
+	errCutOff = errors.New("list seems to have been cut off")
+	errShrunk = errors.New("list has lost many names")
+)
+
 // updating makes tunnels that share an address book download its lists once.
 var updating sync.Mutex
 
@@ -65,6 +72,8 @@ type Book struct {
 	mu    sync.Mutex
 	state string            // the files that were loaded, to notice changes
 	hosts map[string]string // name -> b32 address
+	// doubted has the checksums of downloads that didn't look complete, by URL.
+	doubted map[string][sha256.Size]byte
 }
 
 // New returns the address book in dir, or nil if dir is empty.
@@ -249,15 +258,27 @@ func (b *Book) download(ctx context.Context, client *http.Client, url string) er
 		return fmt.Errorf("server answered %s", resp.Status)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxListSize+1))
-	if err != nil {
-		return err
-	}
 	if len(data) > maxListSize {
 		return fmt.Errorf("list is larger than %d bytes", maxListSize)
 	}
 	names := len(parseHosts(data))
 	if names == 0 {
-		return errors.New("list has no valid names")
+		return errors.Join(err, errors.New("list has no valid names"))
+	}
+	old, _ := os.ReadFile(path)
+	oldNames := len(parseHosts(old))
+	if err == nil {
+		err = b.doubt(url, resp, data, names, oldNames)
+	}
+	if err != nil {
+		// Some names are better than none, but the list stays due.
+		data = data[:bytes.LastIndexByte(data, '\n')+1]
+		if len(parseHosts(data)) > oldNames {
+			noHeaders := etagComment + "\n" + lastModifiedComment + "\n"
+			err = errors.Join(err, replaceFile(path, append([]byte(noHeaders), data...)))
+			err = errors.Join(err, os.Chtimes(path, time.Unix(0, 0), time.Unix(0, 0)))
+		}
+		return err
 	}
 
 	header := etagComment + resp.Header.Get("ETag") + "\n" +
@@ -267,6 +288,30 @@ func (b *Book) download(ctx context.Context, client *http.Client, url string) er
 	}
 	log.WithField("url", url).WithField("names", names).Info("Address book list updated")
 	return nil
+}
+
+// doubt returns an error if a downloaded list doesn't look complete: over I2P, a
+// connection that breaks looks like one that was closed, so without a length only
+// the last line shows it. A list that comes twice in a row is taken as it is.
+func (b *Book) doubt(url string, resp *http.Response, data []byte, names, oldNames int) error {
+	var err error
+	if resp.ContentLength < 0 && len(resp.TransferEncoding) == 0 && !bytes.HasSuffix(data, []byte("\n")) {
+		err = errCutOff
+	} else if names < oldNames*9/10 {
+		err = errShrunk
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	sum := sha256.Sum256(data)
+	if err == nil || b.doubted[url] == sum {
+		delete(b.doubted, url)
+		return nil
+	}
+	if b.doubted == nil {
+		b.doubted = make(map[string][sha256.Size]byte)
+	}
+	b.doubted[url] = sum
+	return err
 }
 
 // listHeaders returns the ETag and Last-Modified headers of a downloaded list.
