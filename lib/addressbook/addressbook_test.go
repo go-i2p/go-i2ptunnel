@@ -3,6 +3,8 @@ package addressbook
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -159,6 +161,139 @@ func TestUpdateKeepsListOnFailure(t *testing.T) {
 			}
 			if one, two := b.Resolve("one.i2p"), b.Resolve("two.i2p"); one != addr || two != "two.i2p" {
 				t.Errorf("resolved to %s and %s", one, two)
+			}
+		})
+	}
+}
+
+// TestUpdateCutOff verifies that a list that breaks off doesn't replace a better
+// one, however the server marks its end.
+// Why: half of the names were gone until the list changed on the server, as the
+// half was kept with the ETag of the whole list.
+func TestUpdateCutOff(t *testing.T) {
+	var list strings.Builder
+	for i := range 40 {
+		dest, _ := destination(t, byte(i))
+		fmt.Fprintf(&list, "site%02d.i2p=%s\n", i, dest)
+	}
+	whole := list.String()
+	line := len(whole) / 40
+	for _, end := range []struct{ name, header string }{
+		{"no length", "Connection: close"},
+		{"length", fmt.Sprintf("Content-Length: %d", len(whole))},
+		{"chunks", "Transfer-Encoding: chunked"},
+	} {
+		for _, test := range []struct {
+			name       string
+			cut, names int
+		}{
+			{"in a name", 20*line + 3, 20},
+			{"in an address", 21*line - 9, 20}, // the rest is a valid address too
+			{"after a line", 20 * line, 20},
+		} {
+			t.Run(end.name+"/"+test.name, func(t *testing.T) {
+				cut, asked := 0, ""
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+					asked = req.Header.Get("If-None-Match")
+					conn, _, err := w.(http.Hijacker).Hijack()
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					defer conn.Close()
+					body, rest := whole[:cut], ""
+					if end.name == "chunks" {
+						body, rest = fmt.Sprintf("%x\r\n%s", len(whole), body), "\r\n0\r\n\r\n"
+					}
+					if cut < len(whole) {
+						rest = ""
+					}
+					_, _ = io.WriteString(conn, "HTTP/1.1 200 OK\r\nETag: \"1\"\r\n"+end.header+"\r\n\r\n"+body+rest)
+				}))
+				defer server.Close()
+				b := newBook(t, server.URL)
+				update := func(size, names int, ok, due bool) {
+					t.Helper()
+					cut = size
+					if err := b.update(context.Background(), server.Client()); (err == nil) != ok {
+						t.Errorf("got error %v", err)
+					}
+					if got := len(b.names()); got != names || anyDue(b) != due {
+						t.Errorf("got %d names, due %v, want %d, due %v", got, anyDue(b), names, due)
+					}
+				}
+				// Without a length, a cut after a line only shows by the names that are missing.
+				hidden := end.name == "no length" && test.name == "after a line"
+				if !hidden {
+					update(test.cut, test.names, false, true) // better than nothing
+				}
+				update(len(whole), 40, true, false)
+				if asked != "" {
+					t.Error("asked if the list has changed since the half one")
+				}
+				makeDue(t, b, server.URL)
+				update(test.cut, 40, false, true)
+				update(len(whole), 40, true, false)
+			})
+		}
+	}
+}
+
+// TestUpdateDoubted verifies that a list that looks incomplete is taken once it
+// comes twice in a row, as it may really be that way.
+func TestUpdateDoubted(t *testing.T) {
+	dest, _ := destination(t, 1)
+	names := func(n int) string {
+		var list strings.Builder
+		for i := range n {
+			fmt.Fprintf(&list, "site%d.i2p=%s\n", i, dest)
+		}
+		return list.String()
+	}
+	list := names(40)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		_, _ = io.WriteString(w, list)
+	}))
+	defer server.Close()
+	closing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		_, _ = io.WriteString(conn, "HTTP/1.0 200 OK\r\n\r\n"+list)
+	}))
+	defer closing.Close()
+	books := map[string]*Book{server.URL: newBook(t, server.URL), closing.URL: newBook(t, closing.URL)}
+
+	for _, test := range []struct {
+		name, url, list string
+		names           int
+		ok              bool
+	}{
+		{"whole list", server.URL, names(40), 40, true},
+		{"a few names less", server.URL, names(36), 36, true},
+		{"many names less", server.URL, names(18), 36, false},
+		{"another half", server.URL, names(17), 36, false},
+		{"the same again", server.URL, names(17), 17, true},
+		{"more names", server.URL, names(40), 40, true},
+		{"last line without an end", closing.URL, strings.TrimSpace(names(40)), 39, false},
+		{"last line without an end again", closing.URL, strings.TrimSpace(names(40)), 40, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			b := books[test.url]
+			if !b.due(test.url) {
+				makeDue(t, b, test.url)
+			}
+			list = test.list
+			if err := b.update(context.Background(), http.DefaultClient); (err == nil) != test.ok {
+				t.Errorf("got error %v", err)
+			}
+			if got := len(b.names()); got != test.names || anyDue(b) == test.ok {
+				t.Errorf("got %d names, due %v, want %d", got, anyDue(b), test.names)
 			}
 		})
 	}
