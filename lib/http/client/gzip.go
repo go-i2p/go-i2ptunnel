@@ -13,7 +13,10 @@ import (
 // DecompressResponses makes proxy ask for compressed responses and decompress
 // them, in place of its transport. The transport holds back the end of a
 // response until the site closes the connection, which some I2P sites don't do.
+// It also keeps connections to sites open for more requests. The DialContext of
+// the transport must be set before.
 func DecompressResponses(proxy *goproxy.ProxyHttpServer) {
+	reuseConnections(proxy)
 	proxy.OnRequest().DoFunc(func(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Request, *http.Response) {
 		ctx.RoundTripper = goproxy.RoundTripperFunc(roundTripCompressed)
 		return req, nil
@@ -21,13 +24,16 @@ func DecompressResponses(proxy *goproxy.ProxyHttpServer) {
 }
 
 func roundTripCompressed(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Response, error) {
+	if IsI2PAddress(req.URL.Host) {
+		req = acceptsI2PGzip(req)
+	}
 	// A part of a compressed page can't be decompressed.
 	if req.Method == http.MethodHead || req.Header.Get("Range") != "" {
 		req.Header.Set("Accept-Encoding", "identity")
-		return ctx.Proxy.Tr.RoundTrip(req)
+		return roundTripAgain(ctx.Proxy.Tr, req)
 	}
 	req.Header.Set("Accept-Encoding", "gzip")
-	resp, err := ctx.Proxy.Tr.RoundTrip(req)
+	resp, err := roundTripAgain(ctx.Proxy.Tr, req)
 	if err != nil || !strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
 		return resp, err
 	}
