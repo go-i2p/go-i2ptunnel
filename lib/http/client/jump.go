@@ -46,6 +46,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-i2p/go-i2ptunnel/lib/addressbook"
 	"github.com/go-i2p/i2pkeys"
 	"golang.org/x/sync/singleflight"
 )
@@ -63,6 +64,10 @@ const defaultCacheTTL = 1 * time.Hour
 // nextJumpServiceDelay is how long a jump service may take before the next one
 // is asked too.
 const nextJumpServiceDelay = 5 * time.Second
+
+// jumpAnswerTime is how long each jump service gets at least once another one had
+// no address. A connection request that got lost goes out again after 3 and 9 s.
+const jumpAnswerTime = 15 * time.Second
 
 // jumpTimeout is how long a lookup may take in all. Right after a start,
 // connections and address books can take most of a minute.
@@ -107,6 +112,8 @@ type JumpService struct {
 	mu sync.RWMutex
 	// cache maps hostnames to their resolved destinations.
 	cache map[string]jumpCacheEntry
+	// book is the address book that is asked before the jump services, or nil.
+	book *addressbook.Book
 	// lookups makes requests for the same name share one lookup.
 	lookups singleflight.Group
 }
@@ -145,6 +152,14 @@ func (j *JumpService) SetClient(client *http.Client) {
 	}
 	j.mu.Lock()
 	j.client = client
+	j.mu.Unlock()
+}
+
+// SetBook sets the address book that is asked before the jump services. While its
+// lists are missing, lookups take their full time, as a list may bring the name.
+func (j *JumpService) SetBook(book *addressbook.Book) {
+	j.mu.Lock()
+	j.book = book
 	j.mu.Unlock()
 }
 
@@ -190,6 +205,9 @@ func (j *JumpService) Lookup(hostname string) (string, error) {
 	dest, err, _ := j.lookups.Do(hostname, func() (any, error) {
 		// Check cache first (fast path)
 		if dest, ok := j.getCached(hostname); ok {
+			if dest == "" {
+				return "", fmt.Errorf("%w for %s", errNoDestination, hostname)
+			}
 			return dest, nil
 		}
 
@@ -206,10 +224,20 @@ func (j *JumpService) Lookup(hostname string) (string, error) {
 	return dest.(string), err
 }
 
-// queryAll asks the jump services in order and returns the first address.
+// queryAll asks the jump services in order and returns the first address. Once one
+// has none, the others only get jumpAnswerTime. The name then counts as unknown
+// for unknownTTL, unless one of them still answers with an address.
 func (j *JumpService) queryAll(hostname string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), jumpTimeout)
-	defer cancel()
+	late := false
+	defer func() {
+		if !late {
+			cancel()
+		}
+	}()
+	j.mu.RLock()
+	book := j.book
+	j.mu.RUnlock()
 
 	type answer struct {
 		dest string
@@ -218,6 +246,7 @@ func (j *JumpService) queryAll(hostname string) (string, error) {
 	services := strings.Split(j.url, ",")
 	answers := make(chan answer, len(services))
 	var errs []error
+	var enough <-chan time.Time
 	for asked := 0; len(errs) < len(services); {
 		var next <-chan time.Time
 		if asked < len(services) {
@@ -230,6 +259,8 @@ func (j *JumpService) queryAll(hostname string) (string, error) {
 		}
 		if asked < len(services) {
 			next = time.After(nextJumpServiceDelay)
+		} else if enough == nil {
+			enough = time.After(jumpAnswerTime)
 		}
 		select {
 		case a := <-answers:
@@ -238,6 +269,23 @@ func (j *JumpService) queryAll(hostname string) (string, error) {
 			}
 			errs = append(errs, a.err)
 		case <-next:
+		case <-enough:
+			if !errors.Is(errors.Join(errs...), errNoDestination) || !book.Complete() {
+				enough = time.After(time.Second)
+				continue
+			}
+			late = true
+			j.putCache(hostname, "")
+			go func() {
+				defer cancel()
+				for range len(services) - len(errs) {
+					if a := <-answers; a.err == nil {
+						j.putCache(hostname, a.dest)
+						return
+					}
+				}
+			}()
+			return "", errors.Join(errs...)
 		}
 	}
 	return "", errors.Join(errs...)

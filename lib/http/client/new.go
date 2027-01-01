@@ -117,6 +117,11 @@ func DialI2P(ctx context.Context, garlic interface {
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case dest := <-resolved:
+			if dest == addr {
+				// A list may have come since the last check.
+				conn, _, err := dial()
+				return conn, err
+			}
 			return garlic.DialContext(ctx, network, dest)
 		case <-again.C:
 			// An address book may have got the name meanwhile.

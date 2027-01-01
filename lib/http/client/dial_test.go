@@ -124,6 +124,27 @@ func TestDialI2PNameArrives(t *testing.T) {
 	}
 }
 
+// TestDialI2PNameArrivesLast verifies that the address book is asked once more
+// when the jump service gives up.
+func TestDialI2PNameArrivesLast(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := &fakeGarlic{known: map[string]error{"list.b32.i2p:80": nil}}
+		start := time.Now()
+		_, err := DialI2P(context.Background(), g, func(addr string) string {
+			if time.Since(start) >= 3*time.Second {
+				return "list.b32.i2p:80"
+			}
+			return addr
+		}, func(addr string) string {
+			time.Sleep(3 * time.Second)
+			return addr
+		}, "tcp", "new.i2p:80")
+		if err != nil {
+			t.Error(err)
+		}
+	})
+}
+
 // TestDialI2PCanceled verifies that a lookup doesn't outlast its request.
 func TestDialI2PCanceled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

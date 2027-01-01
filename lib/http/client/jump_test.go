@@ -8,11 +8,13 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	i2pconv "github.com/go-i2p/go-i2ptunnel-config/i2pconv"
+	"github.com/go-i2p/go-i2ptunnel/lib/addressbook"
 	"github.com/go-i2p/i2pkeys"
 )
 
@@ -433,6 +435,81 @@ func TestJumpServiceAskedAgain(t *testing.T) {
 	}
 }
 
+// TestJumpServiceEnoughAnswers verifies how long a lookup waits for a jump
+// service once the other one has no address.
+// Why: with one service down, each mistyped name loaded for a minute. A late
+// address must still help the next try, and lists of a first start must get time.
+func TestJumpServiceEnoughAnswers(t *testing.T) {
+	const never = time.Hour
+	for _, test := range []struct {
+		name          string
+		first, second time.Duration // until the services answer
+		found         bool          // the first one has an address
+		noLists       bool
+		took          time.Duration
+		foundLater    bool
+	}{
+		{"both answer", time.Second, time.Second, false, false, 2 * time.Second, false},
+		{"first is down", never, time.Second, false, false, nextJumpServiceDelay + jumpAnswerTime, false},
+		{"second is down", time.Second, never, false, false, time.Second + jumpAnswerTime, false},
+		{"both are down", never, never, false, false, jumpTimeout, false},
+		{"slow address", 12 * time.Second, time.Second, true, false, 12 * time.Second, true},
+		{"late address", 25 * time.Second, time.Second, true, false, nextJumpServiceDelay + jumpAnswerTime, true},
+		{"late address before the lists", 25 * time.Second, time.Second, true, true, 25 * time.Second, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			book := addressbook.New("")
+			if test.noLists {
+				book = addressbook.New(t.TempDir())
+			}
+			synctest.Test(t, func(t *testing.T) {
+				var asked atomic.Int32
+				client := &http.Client{Timeout: 30 * time.Second, Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					asked.Add(1)
+					wait := test.second
+					if r.URL.Host == "first.i2p" {
+						wait = test.first
+					}
+					select {
+					case <-r.Context().Done():
+						return nil, r.Context().Err()
+					case <-time.After(wait):
+					}
+					if test.found && r.URL.Host == "first.i2p" {
+						header := http.Header{"Location": {"http://abc123def456.b32.i2p/"}}
+						return &http.Response{StatusCode: http.StatusFound, Header: header, Body: http.NoBody, Request: r}, nil
+					}
+					return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody, Request: r}, nil
+				})}
+				js := NewJumpService(client, "http://first.i2p/jump/,http://second.i2p/jump/")
+				js.SetBook(book)
+				start := time.Now()
+				_, err := js.Lookup("forum.i2p")
+				if took := time.Since(start); took != test.took {
+					t.Errorf("took %s, want %s", took, test.took)
+				}
+				if inTime := test.found && test.first <= test.took; inTime != (err == nil) {
+					t.Errorf("got error %v", err)
+				}
+				if test.took == jumpTimeout {
+					return
+				}
+				before := asked.Load()
+				start = time.Now()
+				_, _ = js.Lookup("forum.i2p")
+				if took := time.Since(start); took != 0 || asked.Load() != before {
+					t.Errorf("the next try took %s and %d requests", took, asked.Load()-before)
+				}
+				time.Sleep(10 * time.Second)
+				if _, err = js.Lookup("forum.i2p"); test.foundLater != (err == nil) {
+					t.Errorf("got error %v after a late answer", err)
+				}
+				time.Sleep(jumpTimeout) // until all requests have ended
+			})
+		})
+	}
+}
+
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
@@ -728,6 +805,9 @@ func TestJumpServiceOptionsIntegration(t *testing.T) {
 		opts := client.Options()
 		if opts["jumpservice"] != "http://custom.i2p/jump" {
 			t.Errorf("expected custom URL, got %q", opts["jumpservice"])
+		}
+		if client.Book == nil || client.Jump.book != client.Book {
+			t.Error("the jump service doesn't know the address book")
 		}
 	})
 

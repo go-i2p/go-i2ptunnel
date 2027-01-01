@@ -115,8 +115,8 @@ func TestUpdateNotModified(t *testing.T) {
 		if err := b.update(context.Background(), server.Client()); err != nil {
 			t.Fatal(err)
 		}
-		if anyDue(b) {
-			t.Error("list is due right after an update")
+		if anyDue(b) || !b.Complete() {
+			t.Error("list is due or missing right after an update")
 		}
 	}
 	if requests != 2 {
@@ -205,7 +205,10 @@ func TestSubscriptions(t *testing.T) {
 	if got := b.subscriptions(); !slices.Equal(got, DefaultSubscriptions) || !anyDue(b) {
 		t.Errorf("got %v without a file", got)
 	}
-	if b = newBook(t); len(b.subscriptions()) != 0 || anyDue(b) {
+	if b.Complete() {
+		t.Error("complete before the first download")
+	}
+	if b = newBook(t); len(b.subscriptions()) != 0 || anyDue(b) || !b.Complete() {
 		t.Error("an empty file should turn subscriptions off")
 	}
 	b = New("")
