@@ -15,7 +15,7 @@ import (
 // response until the site closes the connection, which some I2P sites don't do.
 func DecompressResponses(proxy *goproxy.ProxyHttpServer) {
 	proxy.OnRequest().DoFunc(func(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Request, *http.Response) {
-		ctx.RoundTripper = goproxy.RoundTripperFunc(roundTripCompressed)
+		ctx.RoundTripper = noticeCut(roundTripCompressed)
 		return req, nil
 	})
 }
