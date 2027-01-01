@@ -2,6 +2,7 @@ package httpclient
 
 import (
 	"bufio"
+	"context"
 	"net"
 	"net/http"
 )
@@ -10,7 +11,14 @@ import (
 // goproxy only does so for event streams.
 func flushHandler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(&flushWriter{ResponseWriter: w}, r)
+		cut := false
+		next.ServeHTTP(&flushWriter{ResponseWriter: w}, r.WithContext(context.WithValue(r.Context(), cutKey{}, &cut)))
+		if cut {
+			// With the header but no end, the browser doesn't take what it
+			// has for the whole file, and doesn't ask again at once.
+			_ = http.NewResponseController(w).Flush()
+			panic(http.ErrAbortHandler)
+		}
 	})
 }
 
