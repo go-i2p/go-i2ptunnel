@@ -3,7 +3,6 @@ package httpclient
 import (
 	"bufio"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"errors"
 	"io"
@@ -43,7 +42,7 @@ func reuseConnections(proxy *goproxy.ProxyHttpServer) {
 		if err != nil {
 			return nil, err
 		}
-		return &siteConn{Conn: conn, reader: bufio.NewReader(conn)}, nil
+		return &siteConn{Conn: conn, reader: bufio.NewReaderSize(conn, gzipWindow)}, nil
 	}
 }
 
@@ -142,22 +141,4 @@ func (c *siteConn) readHeader() error {
 	c.response = io.MultiReader(&header, &gzipStream{reader: c.reader})
 	c.done = !sized
 	return nil
-}
-
-// gzipStream decompresses one gzip stream and reads nothing after it.
-type gzipStream struct {
-	reader *bufio.Reader
-	gzip   *gzip.Reader
-}
-
-func (s *gzipStream) Read(p []byte) (int, error) {
-	if s.gzip == nil {
-		reader, err := gzip.NewReader(s.reader)
-		if err != nil {
-			return 0, err
-		}
-		reader.Multistream(false)
-		s.gzip = reader
-	}
-	return s.gzip.Read(p)
 }

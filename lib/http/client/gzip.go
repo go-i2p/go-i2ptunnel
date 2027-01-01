@@ -1,7 +1,7 @@
 package httpclient
 
 import (
-	"compress/gzip"
+	"bufio"
 	"errors"
 	"io"
 	"net/http"
@@ -34,6 +34,9 @@ func roundTripCompressed(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Respon
 	}
 	req.Header.Set("Accept-Encoding", "gzip")
 	resp, err := ctx.Proxy.Tr.RoundTrip(req)
+	if err == nil && len(resp.TransferEncoding) > 0 {
+		resp.Body = &chunkedBody{ReadCloser: resp.Body, start: gzipWindow}
+	}
 	if err != nil || !strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
 		return resp, err
 	}
@@ -52,18 +55,13 @@ func roundTripCompressed(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Respon
 // gzipBody decompresses a body and ends with the compressed data.
 type gzipBody struct {
 	io.ReadCloser
-	reader *gzip.Reader
+	reader *gzipStream
 	drain  bool
 }
 
 func (b *gzipBody) Read(p []byte) (int, error) {
 	if b.reader == nil {
-		reader, err := gzip.NewReader(b.ReadCloser)
-		if err != nil {
-			return 0, err
-		}
-		reader.Multistream(false)
-		b.reader = reader
+		b.reader = &gzipStream{reader: bufio.NewReaderSize(b.ReadCloser, gzipWindow)}
 	}
 	n, err := b.reader.Read(p)
 	if !errors.Is(err, io.EOF) {
@@ -76,4 +74,20 @@ func (b *gzipBody) Read(p []byte) (int, error) {
 		_, _ = io.Copy(io.Discard, b.ReadCloser)
 	}
 	return 0, io.EOF
+}
+
+// chunkedBody returns the start of a chunked body as it arrives. Reading much of
+// it at once waits until all of that is there.
+type chunkedBody struct {
+	io.ReadCloser
+	start int
+}
+
+func (b *chunkedBody) Read(p []byte) (int, error) {
+	if b.start > 0 && len(p) > 512 {
+		p = p[:512]
+	}
+	n, err := b.ReadCloser.Read(p)
+	b.start -= n
+	return n, err
 }
