@@ -3,9 +3,11 @@ package httpclient
 import (
 	"compress/gzip"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"syscall"
 
 	"github.com/elazarl/goproxy"
 )
@@ -24,10 +26,10 @@ func roundTripCompressed(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Respon
 	// A part of a compressed page can't be decompressed.
 	if req.Method == http.MethodHead || req.Header.Get("Range") != "" {
 		req.Header.Set("Accept-Encoding", "identity")
-		return ctx.Proxy.Tr.RoundTrip(req)
+		return roundTrip(req, ctx)
 	}
 	req.Header.Set("Accept-Encoding", "gzip")
-	resp, err := ctx.Proxy.Tr.RoundTrip(req)
+	resp, err := roundTrip(req, ctx)
 	if err != nil || !strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
 		return resp, err
 	}
@@ -41,6 +43,16 @@ func roundTripCompressed(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Respon
 	resp.Header.Del("Content-Encoding")
 	resp.Header.Del("Content-Length")
 	return resp, nil
+}
+
+// roundTrip sends a request. With a connect delay a site that can't be reached
+// shows only now, as a connection that ends without a response.
+func roundTrip(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Response, error) {
+	resp, err := ctx.Proxy.Tr.RoundTrip(req)
+	if errors.Is(err, io.EOF) || errors.Is(err, syscall.ECONNRESET) {
+		err = fmt.Errorf("%s did not answer: %w", req.URL.Hostname(), err)
+	}
+	return resp, err
 }
 
 // gzipBody decompresses a body and ends with the compressed data.
