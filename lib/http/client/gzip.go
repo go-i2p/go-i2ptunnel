@@ -30,10 +30,10 @@ func roundTripCompressed(req *http.Request, ctx *goproxy.ProxyCtx) (*http.Respon
 	// A part of a compressed page can't be decompressed.
 	if req.Method == http.MethodHead || req.Header.Get("Range") != "" {
 		req.Header.Set("Accept-Encoding", "identity")
-		return ctx.Proxy.Tr.RoundTrip(req)
+		return roundTripAgain(ctx.Proxy.Tr, req)
 	}
 	req.Header.Set("Accept-Encoding", "gzip")
-	resp, err := ctx.Proxy.Tr.RoundTrip(req)
+	resp, err := roundTripAgain(ctx.Proxy.Tr, req)
 	if err != nil || !strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
 		return resp, err
 	}

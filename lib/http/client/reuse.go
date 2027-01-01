@@ -38,6 +38,7 @@ func reuseConnections(proxy *goproxy.ProxyHttpServer) {
 	if dial == nil {
 		dial = (&net.Dialer{}).DialContext
 	}
+	dial = new(openSites).watch(dial)
 	proxy.Tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		conn, err := dial(ctx, network, addr)
 		if err != nil {
