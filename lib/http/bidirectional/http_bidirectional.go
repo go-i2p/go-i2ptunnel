@@ -341,6 +341,9 @@ func (h *HTTPBidirectional) applyProxyOpts(opts map[string]string) {
 		}
 		h.Outproxy.Enabled = enabledStr == "true" || enabledStr == "1"
 	}
+	if h.Jump != nil {
+		h.Jump.SetBook(h.Book)
+	}
 }
 
 // LoadConfig loads tunnel configuration from a file. The tunnel must be stopped first.

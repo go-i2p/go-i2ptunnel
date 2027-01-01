@@ -319,6 +319,9 @@ func (h *HTTPClient) applyHTTPClientOpts(opts map[string]string) {
 	if enabledStr, ok := opts["outproxy.enabled"]; ok {
 		h.applyOutproxyEnabled(enabledStr)
 	}
+	if h.Jump != nil {
+		h.Jump.SetBook(h.Book)
+	}
 }
 
 func (h *HTTPClient) applyJumpOption(jumpURL string) {

@@ -103,6 +103,19 @@ func (b *Book) Resolve(addr string) string {
 	return dest
 }
 
+// Complete reports whether all lists have been downloaded at least once.
+func (b *Book) Complete() bool {
+	if b == nil {
+		return true
+	}
+	for _, url := range b.subscriptions() {
+		if _, err := os.Stat(b.listFile(url)); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
 // names returns the names of the lists. It reads them again if they have changed.
 func (b *Book) names() map[string]string {
 	b.mu.Lock()
