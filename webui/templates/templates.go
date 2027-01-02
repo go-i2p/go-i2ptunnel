@@ -39,6 +39,12 @@ var I2PTunnelMiniControlTemplate = html.Must(html.New("i2ptunnelminicontrol").Pa
 var BytesI2PTunnelGroupTemplate []byte
 var I2PTunnelGroupTemplate = html.Must(html.New("i2ptunnelgroup").Parse(string(BytesI2PTunnelGroupTemplate)))
 
+// embeds the routerstatus.html template
+//
+//go:embed routerstatus.html
+var BytesRouterStatusTemplate []byte
+var RouterStatusTemplate = html.Must(html.New("routerstatus").Parse(string(BytesRouterStatusTemplate)))
+
 // embeds the footer.html template
 //
 //go:embed footer.html

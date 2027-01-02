@@ -17,6 +17,7 @@ require (
 )
 
 require (
+	github.com/go-i2p/go-i2p v0.1.70002-0.20261231020322-5de689563a41
 	github.com/go-i2p/go-sam-bridge v0.1.70002-0.20261229182720-7ab7a5a7fcc9
 	github.com/go-i2p/onramp v0.33.93-0.20261228223524-c8c241bfc4ad
 	golang.org/x/sync v0.25.0
@@ -36,7 +37,6 @@ require (
 	github.com/go-i2p/elgamal v0.1.70001 // indirect
 	github.com/go-i2p/go-datagrams v0.1.70002-0.20261226190555-522eaeb0777c // indirect
 	github.com/go-i2p/go-i2cp v0.1.70002-0.20261228164016-6c0676aaed9f // indirect
-	github.com/go-i2p/go-i2p v0.1.70002-0.20261231020322-5de689563a41 // indirect
 	github.com/go-i2p/go-nat-listener v0.1.70002-0.20261015233531-1e3cbd432928 // indirect
 	github.com/go-i2p/go-noise v0.1.70002-0.20261228060659-57eca8b2d279 // indirect
 	github.com/go-i2p/go-streaming v0.1.70002-0.20261229061249-cd4773dedddc // indirect

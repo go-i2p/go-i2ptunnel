@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/go-i2p/go-i2p/lib/config"
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
 	"github.com/go-i2p/go-i2ptunnel/lib/metrics"
 	templates "github.com/go-i2p/go-i2ptunnel/webui/templates"
@@ -23,6 +24,7 @@ type ControllerGroup struct {
 	configDir      string
 	metricsHandler *metrics.Handler
 	csrfProtection *http.CrossOriginProtection
+	router         *routerClient
 }
 
 // ServeHTTP dispatches requests to the appropriate handler based on URL path.
@@ -101,7 +103,10 @@ func (cg *ControllerGroup) handleMetricsRoute(w http.ResponseWriter, r *http.Req
 
 // HandleHTMLHeader writes the HTML header template to the response.
 func (cg *ControllerGroup) HandleHTMLHeader(r *http.Request, w http.ResponseWriter) {
-	templates.HeaderTemplate.Execute(w, nil)
+	home := handler(r) == "group"
+	if err := templates.HeaderTemplate.Execute(w, struct{ Refresh bool }{home}); err != nil {
+		log.Printf("failed to write the header: %v", err)
+	}
 }
 
 // HandleHTMLFooter writes the HTML footer template to the response.
@@ -109,8 +114,17 @@ func (cg *ControllerGroup) HandleHTMLFooter(r *http.Request, w http.ResponseWrit
 	templates.FooterTemplate.Execute(w, nil)
 }
 
-// HandleGroup renders the tunnel group overview page.
+// HandleGroup renders the state of the router and the tunnel group overview page.
 func (cg *ControllerGroup) HandleGroup(r *http.Request, w http.ResponseWriter) {
+	if cg.router != nil {
+		status, err := cg.router.Status()
+		if err != nil {
+			log.Printf("failed to read the router status: %v", err)
+		}
+		if err := templates.RouterStatusTemplate.Execute(w, status); err != nil {
+			log.Printf("failed to write the router status: %v", err)
+		}
+	}
 	for _, controller := range cg.I2PTunnels {
 		controller.MiniServeHTTP(w, r)
 	}
@@ -301,6 +315,7 @@ func NewControllerGroup(directory string) (*ControllerGroup, error) {
 		I2PTunnels:     make([]Controller, 0),
 		configDir:      directory,
 		csrfProtection: http.NewCrossOriginProtection(),
+		router:         newRouterClient(config.DefaultI2PControlConfig()),
 	}
 	if err := group.loadControllersFromFiles(files, directory, registry); err != nil {
 		return nil, err

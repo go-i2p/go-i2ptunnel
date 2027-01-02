@@ -8,6 +8,9 @@
         Status: {{.Status}}
     </div>
 
+    {{if .LocalAddress}}<div><small>Local address:</small> {{.LocalAddress}}</div>{{end}}
+    {{if .Address}}<div><small>I2P address:</small> {{.Address}}</div>{{end}}
+
     <form method="POST" action="/{{.Name}}/control" style="margin-top: 5px;">
         {{if eq .Status "running"}}
             <input type="submit" name="action" value="Stop" />
@@ -17,7 +20,7 @@
     </form>
 
     {{if .Error}}
-    <div style="color: red; font-size: 0.8em;">
+    <div class="error">
         Error: {{.Error}}
     </div>
     {{end}}
