@@ -61,6 +61,8 @@ type HTTPClient struct {
 	*goproxy.ProxyHttpServer
 	// The http server
 	*http.Server
+	// The port, if it is open before the start
+	early *EarlyPort
 	// Channel for shutdown signaling
 	done chan struct{}
 	// Ensures the done channel is only closed once to prevent panic
@@ -160,24 +162,28 @@ func (h *HTTPClient) Start() error {
 	h.Helpers.FilterProxy(proxy)
 	FilterProxy(proxy, h.Config)
 	// set up local listener
-	listener, err := net.Listen("tcp", net.JoinHostPort(h.Interface, strconv.Itoa(h.Port)))
-	if err != nil {
-		h.mu.Unlock()
-		return err
+	port := h.early
+	h.early = nil
+	if port == nil {
+		var err error
+		if port, err = OpenEarlyPort(h.Interface, h.Port); err != nil {
+			h.failStart(err)
+			h.mu.Unlock()
+			return err
+		}
 	}
-	h.Server = &http.Server{}
-	h.Server.Handler = flushHandler(h.ProxyHttpServer)
+	h.Server = port.server
 	h.SetStatus(i2ptunnel.I2PTunnelStatusRunning)
 	if h.Metrics != nil {
 		h.Metrics.RecordStart()
 	}
-	server := h.Server
 	h.fieldsMu.RLock()
 	go h.Book.Run(h.ctx, h.DialContext)
 	h.fieldsMu.RUnlock()
+	port.start(flushHandler(h.ProxyHttpServer))
 	// Stop needs the lock while the server runs.
 	h.mu.Unlock()
-	if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
+	if err := <-port.served; err != nil && err != http.ErrServerClosed {
 		h.SetStatus(i2ptunnel.I2PTunnelStatusFailed)
 		h.RecordError(err)
 		return err
@@ -197,6 +203,10 @@ func (h *HTTPClient) Stop() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	if h.early != nil {
+		_ = h.early.Close()
+		h.early = nil
+	}
 	if h.Server != nil {
 		h.SetStatus(i2ptunnel.I2PTunnelStatusStopping)
 		h.stopOnce.Do(func() {

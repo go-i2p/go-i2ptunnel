@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	i2ptunnel "github.com/go-i2p/go-i2ptunnel/lib/core"
+	httpclient "github.com/go-i2p/go-i2ptunnel/lib/http/client"
 	"github.com/go-i2p/go-i2ptunnel/lib/metrics"
 	templates "github.com/go-i2p/go-i2ptunnel/webui/templates"
 	"gopkg.in/yaml.v2"
@@ -290,7 +291,8 @@ func (cg *ControllerGroup) renderNewWithError(w http.ResponseWriter, errMsg stri
 }
 
 // NewControllerGroup scans directory for YAML config files and creates a
-// ControllerGroup with one Controller per file.
+// ControllerGroup with one Controller per file. The ports of HTTP proxies with
+// startOnLoad open at once, and requests there wait for StartOnLoad.
 func NewControllerGroup(directory string) (*ControllerGroup, error) {
 	files, err := os.ReadDir(directory)
 	if err != nil {
@@ -326,13 +328,20 @@ func (cg *ControllerGroup) StartOnLoad() {
 
 // loadControllersFromFiles loads each non-directory config file and registers metrics.
 func (cg *ControllerGroup) loadControllersFromFiles(files []os.DirEntry, directory string, registry *metrics.Registry) error {
+	ports := openEarlyPorts(files, directory)
 	for _, file := range files {
 		if file.IsDir() {
 			continue
 		}
 		controller, err := NewController(filepath.Join(directory, file.Name()))
 		if err != nil {
+			for _, port := range ports {
+				_ = port.Close()
+			}
 			return err
+		}
+		if proxy, ok := controller.I2PTunnel.(*httpclient.HTTPClient); ok {
+			proxy.UseEarlyPort(ports[file.Name()])
 		}
 		cg.I2PTunnels = append(cg.I2PTunnels, *controller)
 		m := registry.Register(controller.Name(), controller.ID(), controller.Type())
@@ -341,6 +350,26 @@ func (cg *ControllerGroup) loadControllersFromFiles(files []os.DirEntry, directo
 		}
 	}
 	return nil
+}
+
+// openEarlyPorts opens the ports of the HTTP proxies that start together with the
+// web UI, by file name. Loading the first tunnel takes until the router has
+// started. If a port can't be opened, the start of its proxy reports that.
+func openEarlyPorts(files []os.DirEntry, directory string) map[string]*httpclient.EarlyPort {
+	ports := make(map[string]*httpclient.EarlyPort)
+	for _, file := range files {
+		if file.IsDir() {
+			continue
+		}
+		cfg, err := i2ptunnel.ParseConfigFile(filepath.Join(directory, file.Name()))
+		if err != nil || cfg.Type != "httpclient" || !isTrue(cfg.Tunnel[startOnLoadKey]) {
+			continue
+		}
+		if port, err := httpclient.OpenEarlyPort(cfg.Interface, cfg.Port); err == nil {
+			ports[file.Name()] = port
+		}
+	}
+	return ports
 }
 
 // tunnelStatus returns the live state of all tunnels for the metrics handler.
