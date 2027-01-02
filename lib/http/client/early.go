@@ -75,11 +75,16 @@ func (p *EarlyPort) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		timeout := time.NewTimer(p.wait)
 		defer timeout.Stop()
+		tooLong := timeout.C
+		if r.Method == http.MethodConnect {
+			// A browser doesn't show a page that answers this.
+			tooLong = nil
+		}
 		select {
 		case <-p.started:
 		case <-r.Context().Done():
 			return
-		case <-timeout.C:
+		case <-tooLong:
 			p.stillStarting(w, r)
 			return
 		}

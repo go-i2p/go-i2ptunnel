@@ -139,6 +139,30 @@ func TestStillStarting(t *testing.T) {
 	}
 }
 
+// TestEarlyConnectWaits verifies that HTTPS requests wait for the proxy, however
+// long the router takes.
+func TestEarlyConnectWaits(t *testing.T) {
+	port, address := openTestPort(t, time.Millisecond)
+	conn, err := net.Dial("tcp", address.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := io.WriteString(conn, "CONNECT site.i2p:443 HTTP/1.1\r\nHost: site.i2p:443\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+	if n, err := conn.Read(make([]byte, 1)); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("got %d bytes and %v before the start", n, err)
+	}
+	port.start(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	_ = conn.SetReadDeadline(time.Now().Add(time.Minute))
+	answer := make([]byte, 12)
+	if _, err := io.ReadFull(conn, answer); err != nil || string(answer) != "HTTP/1.1 200" {
+		t.Errorf("got %q and %v after the start", answer, err)
+	}
+}
+
 // TestStopBeforeStart verifies that Stop ends requests that still wait.
 func TestStopBeforeStart(t *testing.T) {
 	port, address := openTestPort(t, time.Hour)
